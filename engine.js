@@ -42,20 +42,35 @@ air.position.copy(planet.position); sc.add(air);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));sc.add(new T.Points(g,new T.PointsMaterial({size:1.7,sizeAttenuation:false,vertexColors:true})));}
 
 /* materials */
-const plate=(()=>{const k=document.createElement('canvas');k.width=k.height=512;const g=k.getContext('2d');g.fillStyle='#d8d5ce';g.fillRect(0,0,512,512);
- for(let i=0;i<90;i++){const x=(R()*16|0)*32,y=(R()*16|0)*32,w=32*(1+(R()*4|0)),h=32*(1+(R()*3|0)),s=185+R()*55|0;g.fillStyle=`rgb(${s},${s-3},${s-9})`;g.fillRect(x,y,w,h);g.strokeStyle='#77736b';g.lineWidth=2;g.strokeRect(x,y,w,h);}
- for(let i=0;i<60;i++){g.fillStyle=`rgba(40,30,24,${R()*.16})`;g.fillRect(R()*512,R()*512,2+R()*5,20+R()*110);}
- const t=new T.CanvasTexture(k);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t})();
 const std=(c,r,m,map)=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:r,metalness:m,map:map||null});
 const glow=(c,k)=>new T.MeshBasicMaterial({color:new T.Color(c).convertSRGBToLinear().multiplyScalar(k)});
-const M={hull:std('#d6d1c6',.62,.12,plate),mid:std('#8b867d',.6,.25,plate),dark:std('#3d3b39',.7,.3,plate),pit:std('#1c1b1b',.85,.1),wall:std('#a8a297',.7,.12),solar:std('#26242f',.62,.3),win:glow('#ffd9a0',1.9),sig:glow('#ff8a3c',2.4)};
-const hue={}, tint=c=>hue[c]||(hue[c]={g:glow(c,1.9),p:std(c,.6,.1)});
+/* worn paint over metal, never a clean toy colour */
+const paint=c=>{const m=std(c,.6,.25);m.color.lerp(new T.Color(.12,.13,.14),.45);return m};
+const hue={}, tint=c=>hue[c]||(hue[c]={g:glow(c,1.35),p:paint(c)});
+
+/* armour: plating cut into uneven panels, with seams, slits, bolts and grime. It repeats every `tile` units, so a panel is the same real size on a big wall and a small box */
+const armour=(()=>{const N=1024,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return[c,c.getContext('2d')]},[a,g]=mk(),[b,h]=mk();g.fillStyle='#bbb';g.fillRect(0,0,N,N);h.fillStyle='#999';h.fillRect(0,0,N,N);
+ const cutUp=(x,y,w,l,n)=>{if(n>0&&Math.max(w,l)>120&&(n>3||R()<.82)){const f=.3+R()*.4;if(w>l*(.7+R()*.6)){const q=Math.round(w*f/16)*16;cutUp(x,y,q,l,n-1);cutUp(x+q,y,w-q,l,n-1)}else{const q=Math.round(l*f/16)*16;cutUp(x,y,w,q,n-1);cutUp(x,y+q,w,l-q,n-1)}return}
+  const s=168+R()*42|0,t=(R()*8|0)-4;g.fillStyle=`rgb(${s+t},${s},${s-t})`;g.fillRect(x,y,w,l);g.strokeStyle='rgba(14,16,18,.85)';g.lineWidth=3;g.strokeRect(x,y,w,l);g.strokeStyle='rgba(255,255,255,.13)';g.lineWidth=1.5;g.strokeRect(x+4,y+4,w-8,l-8);
+  const d=130+R()*60|0;h.fillStyle=`rgb(${d},${d},${d})`;h.fillRect(x,y,w,l);h.strokeStyle='#111';h.lineWidth=5;h.strokeRect(x,y,w,l);const k=R();
+  if(k<.2&&w>70&&l>70)for(let i=0;i<Math.min(7,(l-36)/13|0);i++)for(const[c,f]of[[g,'rgba(16,18,20,.8)'],[h,'#111']]){c.fillStyle=f;c.fillRect(x+18,y+18+i*13,w-36,5)}
+  else if(k<.6)for(const[p,q]of[[10,10],[w-13,10],[10,l-13],[w-13,l-13]]){g.fillStyle='rgba(18,20,22,.65)';g.fillRect(x+p,y+q,4,4)}
+  else if(k<.68&&w>90){g.fillStyle='rgba(196,128,52,.55)';g.fillRect(x+12,y+l-20,Math.min(64,w-24),6)}};
+ cutUp(0,0,N,N,8);for(let i=0;i<260;i++){g.fillStyle=`rgba(24,20,17,${R()*.13})`;g.fillRect(R()*N,R()*N,1+R()*7,30+R()*190)}for(let i=0;i<500;i++){g.fillStyle=`rgba(${R()<.5?'255,250,240':'10,10,12'},${R()*.13})`;g.fillRect(R()*N,R()*N,2+R()*22,1+R()*2)}
+ return[a,b].map((c,i)=>{const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;if(!i)t.encoding=T.sRGBEncoding;t.anisotropy=8;return t})})();
+const plated=(c,r,m,tile=6)=>{const s=std(c,r,m,armour[0]);s.bumpMap=armour[1];s.bumpScale=.05;s.tile=tile;return s};
+const G={deck:plated('#565b5f',.6,.3,15),hull:plated('#7f8486',.5,.35),dark:plated('#33373b',.62,.3),black:std('#0d0e10',.8,.2)};
+const M={hull:plated('#7f8486',.5,.35,11),mid:plated('#575c60',.58,.32,11),dark:G.dark,pit:std('#121416',.85,.1),wall:plated('#6a6f72',.56,.32,10),solar:std('#1c2230',.4,.5),win:glow('#ffd9a0',1.5),sig:glow('#ff8a3c',1.9)};
+/* the same metals with smaller panels, for craft */
+const fine=(c,r,m)=>{const x=plated(c,r,m);x.tile=4.5;x.bumpScale=.03;return x},F={hull:fine('#8f9496',.48,.38),mid:fine('#565b5f',.56,.34),dark:fine('#2f3337',.6,.3)};
+/* size the plating to the shape: one repeat for every `tile` units */
+const fitUV=(g,s,sizes)=>{const u=g.attributes.uv,o=[R(),R()];for(let i=0;i<u.count;i++){const[a,b]=sizes(i);u.setXY(i,o[0]+u.getX(i)*a/s,o[1]+u.getY(i)*b/s)}return g};
 
 /* Kit: collect many small shapes, merge them per material */
 class Kit{constructor(){this.m=new Map}
  add(mat,g,x=0,y=0,z=0,rx=0,ry=0,rz=0){g.applyMatrix4(new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),V(1,1,1)));this.m.has(mat)||this.m.set(mat,[]);this.m.get(mat).push(g);return this}
- box(mat,w,h,d,x,y,z,ry=0,rx=0,rz=0){return this.add(mat,new T.BoxGeometry(w,h,d),x,y,z,rx,ry,rz)}
- cyl(mat,r,h,x,y,z,r2=r,s=20,rx=0,rz=0){return this.add(mat,new T.CylinderGeometry(r2,r,h,s),x,y,z,rx,0,rz)}
+ box(mat,w,h,d,x,y,z,ry=0,rx=0,rz=0){const g=new T.BoxGeometry(w,h,d);if(mat.tile)fitUV(g,mat.tile,i=>i<8?[d,h]:i<16?[w,d]:[w,h]);return this.add(mat,g,x,y,z,rx,ry,rz)}
+ cyl(mat,r,h,x,y,z,r2=r,s=20,rx=0,rz=0){const g=new T.CylinderGeometry(r2,r,h,s);if(mat.tile){const side=(s+1)*2;fitUV(g,mat.tile,i=>i<side?[6.28*Math.max(r,r2),h]:[2*r,2*r])}return this.add(mat,g,x,y,z,rx,0,rz)}
  out(){const o=new T.Group;for(const[mat,l]of this.m){const g=T.BufferGeometryUtils.mergeBufferGeometries(l),e=new T.Mesh(g,mat);e.castShadow=!mat.isMeshBasicMaterial;e.receiveShadow=true;o.add(e)}return o}}
 const truss=(k,x,z,l,alongX)=>{const n=Math.round(l/3.4);for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])alongX?k.box(M.mid,l,.28,.28,x,-1.2+a*.9,z+b*.9):k.box(M.mid,.28,.28,l,x+b*.9,-1.2+a*.9,z);
  for(let i=0;i<n;i++){const p=-l/2+(i+.5)*l/n;alongX?k.box(M.dark,.16,2.6,.16,x+p,-1.2,z+.9,0,0,i%2?.8:-.8).box(M.dark,.16,.16,2,x+p,-.3,z):k.box(M.dark,.16,2.6,.16,x+.9,-1.2,z+p,0,i%2?.8:-.8).box(M.dark,2,.16,.16,x,-.3,z+p)}};
@@ -69,7 +84,9 @@ const panel=(()=>{const N=256,mk=()=>{const c=document.createElement('canvas');c
  for(let i=0;i<9;i++){g.fillStyle=i%2?'#2a2724':'#f4efe2';g.beginPath();g.moveTo(i*32-30,226);g.lineTo(i*32+2,226);g.lineTo(i*32-16,246);g.lineTo(i*32-48,246);g.fill()}
  for(let i=0;i<70;i++){g.fillStyle=`rgba(45,28,18,${R()*.35})`;g.fillRect(R()*N,R()*N,1+R()*3,4+R()*34)}
  return[a,b].map((c,i)=>{const t=new T.CanvasTexture(c);if(!i)t.encoding=T.sRGBEncoding;t.anisotropy=8;return t})})();
-const crates={},crateMat=c=>crates[c]||(crates[c]=(()=>{const m=(k,x)=>{const s=std(c,.55,.35,x&&panel[0]);s.color.lerp(new T.Color(.2,.2,.2),.12).multiplyScalar(k);if(x){s.bumpMap=panel[1];s.bumpScale=.02}return s};return{body:[m(.78,1),m(.62,1),m(.92,1)],frame:m(.3)}})());
+const crates={},crateMat=c=>crates[c]||(crates[c]=(()=>{const m=(k,x)=>{const s=std(c,.55,.35,x&&panel[0]);s.color.lerp(new T.Color(.14,.15,.16),.5).multiplyScalar(k*.5);if(x){s.bumpMap=panel[1];s.bumpScale=.02}return s};return{body:[m(.78,1),m(.62,1),m(.92,1)],frame:m(.3)}})());
+/* a flat slab with any outline, seen from above: points are [x, z] */
+const slab=(k,mat,pts,h,x,y,z)=>{const p=new T.Shape;pts.forEach(([a,b],i)=>i?p.lineTo(a,-b):p.moveTo(a,-b));const g=new T.ExtrudeGeometry(p,{depth:h,bevelEnabled:false}).rotateX(-Math.PI/2),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,(u.getX(i)+x)/(mat.tile||4),(u.getY(i)+z)/(mat.tile||4));g.setIndex([...Array(g.attributes.position.count).keys()]);return k.add(mat,g,x,y,z)};
 /* one crate with its centre at x,y,z. n picks its shade, so neighbours can be told apart */
 function crate(k,c,w,h,d,x,y,z,n=0,ry=0,rx=0){const m=crateMat(c),e=Math.min(w,h,d)*.13,at=new T.Euler(rx,ry,0),put=(mat,a,b,l,u,v,o)=>{const p=V(u,v,o).applyEuler(at);k.box(mat,a,b,l,x+p.x,y+p.y,z+p.z,ry,rx)};
  put(m.body[(n*7+(n>>2))%3],w-e*.7,h-e*.7,d-e*.7,0,0,0);
@@ -79,8 +96,8 @@ function crate(k,c,w,h,d,x,y,z,n=0,ry=0,rx=0){const m=crateMat(c),e=Math.min(w,h
 /* ---------- block geometry ---------- */
 function shape(t,c){
  const b=new Kit,h=tint(c),spin=[];
- b.box(M.dark,12,.9,12,0,0,0).box(M.hull,11.2,.25,11.2,0,.5,0).box(M.mid,8,1.2,8,0,-1,0).box(M.dark,5,1,5,0,-2,0);
- for(const s of[-1,1])b.box(h.g,11.6,.1,.1,0,.3,s*6.02).box(h.p,1.6,.06,.9,s*4.6,.65,5).box(M.mid,.5,2.6,.5,s*5,-1.6,4.6).box(M.mid,.5,2.6,.5,s*5,-1.6,-4.6);
+ b.box(M.dark,12,.9,12,0,0,0).box(G.deck,11.2,.25,11.2,0,.5,0).box(M.mid,8,1.2,8,0,-1,0).box(M.dark,5,1,5,0,-2,0);
+ for(const s of[-1,1])b.box(M.hull,4.6,.9,.5,-2.4*s,0,s*6.1).box(h.g,2.2,.05,.05,3.6*s,.2,s*6.02).box(h.p,1.6,.06,.9,s*4.6,.65,5).box(M.mid,.5,2.6,.5,s*5,-1.6,4.6).box(M.mid,.5,2.6,.5,s*5,-1.6,-4.6);
  for(let i=0;i<9;i++)b.box(i%3?M.mid:M.dark,.4+R(),.3+R()*.6,.4+R(),-5+R()*10,.8,-5.1+R()*.6);
  if(t=='shop'){b.box(M.wall,8.6,3,.35,0,2.1,-4).box(M.wall,.35,3,7,-4.3,2.1,-.6).box(M.wall,.35,3,7,4.3,2.1,-.6).box(M.wall,8.6,1,.35,0,1.1,2.9).box(M.win,8,.22,.12,0,1.9,2.9).box(M.pit,8.2,.1,6.6,0,.68,-.6);
   for(const x of[-2.7,0,2.7])b.box(M.mid,1.9,.9,1,x,1.1,-2.6).box(h.g,1.5,.9,.08,x,2.1,-3).box(M.dark,.9,.5,.8,x,1,.9);
@@ -100,10 +117,10 @@ function shape(t,c){
  if(t=='depot'){for(const x of[-3.4,0,3.4])for(const z of[-3,0])for(let y=0;y<2+((x+z)%2?1:0);y++)b.box(R()<.35?h.p:R()<.5?M.hull:M.mid,2.9,1.3,2.4,x,1.35+y*1.4,z);for(const s of[-1,1])b.box(M.dark,.3,5.6,.3,s*5.2,3.3,-4.4).box(M.dark,.3,5.6,.3,s*5.2,3.3,1.6);b.box(M.mid,10.8,.4,.4,0,6,-4.4).box(M.mid,10.8,.4,.4,0,6,1.6)}
  const g=b.out();if(spin.length)g.add(...spin);return{g,scan:spin[0]}}
 
-const droneGeo=(c,lead)=>{const k=new Kit,h=tint(c),s=lead?1.5:1;k.box(M.hull,.7*s,.42*s,1.1*s,0,0,0).box(M.dark,.5*s,.3*s,.4*s,0,.05,.65*s).box(h.g,.4*s,.1*s,.06,0,.08*s,.88*s).box(h.p,.72*s,.1*s,.3*s,0,.2*s,-.2);
- for(const x of[-1,1])for(const z of[-1,1])k.cyl(M.mid,.17*s,.3*s,x*.52*s,0,z*.42*s,.17*s,10).cyl(M.win,.1*s,.05,x*.52*s,-.18*s,z*.42*s,.1*s,8);
- if(lead)k.box(M.mid,.1,1.1,.1,0,.8,-.5).box(M.sig,.14,.14,.14,0,1.4,-.5);return k.out()};
-const shipGeo=c=>{const k=new Kit,h=tint(c);k.box(M.hull,1.9,1.3,3,0,.2,1.6).box(M.win,1.4,.28,.1,0,.5,3.12).box(M.dark,1,1,4.4,0,0,-1.4);for(const s of[-1,1])k.box(h.p,1.2,1.1,1.7,s*1.1,0,-.6).box(M.mid,1.2,1.1,1.7,s*1.1,0,-2.5).cyl(M.dark,.55,1.3,s*.9,0,-4.1,.4,14,Math.PI/2).cyl(h.g,.36,.1,s*.9,0,-4.8,.36,14,Math.PI/2);const g=k.out();g.scale.setScalar(.85);return g};
+const droneGeo=(c,lead)=>{const k=new Kit,h=tint(c),s=lead?1.5:1;k.box(F.hull,.7*s,.42*s,1.1*s,0,0,0).box(F.dark,.5*s,.3*s,.4*s,0,.05,.65*s).box(h.g,.34*s,.045*s,.05,0,.1*s,.86*s).box(F.mid,.5*s,.12*s,.5*s,0,.24*s,-.1*s).box(h.p,.73*s,.05*s,.09*s,0,.185*s,.3*s).box(F.dark,.2*s,.12*s,.36*s,0,.22*s,-.45*s).box(h.g,.03*s,.03*s,.4*s,.36*s,0,.1*s).box(h.g,.03*s,.03*s,.4*s,-.36*s,0,.1*s);
+ for(const x of[-1,1])for(const z of[-1,1])k.cyl(F.mid,.17*s,.3*s,x*.52*s,0,z*.42*s,.17*s,10).cyl(M.win,.1*s,.05,x*.52*s,-.18*s,z*.42*s,.1*s,8);
+ if(lead)k.box(F.mid,.1,1.1,.1,0,.8,-.5).box(M.sig,.14,.14,.14,0,1.4,-.5);return k.out()};
+const shipGeo=c=>{const k=new Kit,h=tint(c);k.box(F.hull,1.9,1.3,3,0,.2,1.6).box(M.win,1.4,.28,.1,0,.5,3.12).box(F.dark,1,1,4.4,0,0,-1.4);for(const s of[-1,1])k.box(h.p,1.2,1.1,1.7,s*1.1,0,-.6).box(F.mid,1.2,1.1,1.7,s*1.1,0,-2.5).cyl(F.dark,.55,1.3,s*.9,0,-4.1,.4,14,Math.PI/2).cyl(h.g,.36,.1,s*.9,0,-4.8,.36,14,Math.PI/2);const g=k.out();g.scale.setScalar(.85);return g};
 
 /* ---------- camera: drag moves, wheel zooms, right-drag turns. `follow` keeps it on one drone ---------- */
 let follow=null;

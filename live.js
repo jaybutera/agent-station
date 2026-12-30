@@ -23,9 +23,11 @@ const untag=t=>{t.e.remove();tags.splice(tags.indexOf(t),1)},wipe=g=>{g.parent?.
 const put=(g,x,y,z)=>{g.position.set(x,y,z);world.add(g);return g};
 
 /* ---------- a station. Nothing here is decoration: each part is a count or a state from /state ---------- */
-const plat=(k,x,z,w,d,h)=>{k.box(M.dark,w,.9,d,x,0,z).box(M.hull,w-.8,.25,d-.8,x,.5,z).box(M.dark,w*.5,1.4,d*.5,x,-1.1,z);for(const s of[-1,1])k.box(h.g,w-.4,.1,.1,x,.3,z+s*(d/2+.02)).box(h.g,.1,.1,d-.4,x+s*(w/2+.02),.3,z)};
+const plat=(k,x,z,w,d,h)=>{k.box(M.dark,w,.9,d,x,0,z).box(G.deck,w-.8,.25,d-.8,x,.5,z).box(M.dark,w*.5,1.4,d*.5,x,-1.1,z);
+ const nx=Math.max(2,Math.round(w/6)),nz=Math.max(2,Math.round(d/6));for(const s of[-1,1]){for(let i=0;i<nx;i++){const X=x-w/2+(i+.5)*w/nx;k.box(M.hull,w/nx*.42,.95,.5,X,-.02,z+s*(d/2+.1)).box(h.g,.9,.05,.05,X+w/nx*.36,.25,z+s*(d/2+.02))}
+  for(let i=0;i<nz;i++){const Z=z-d/2+(i+.5)*d/nz;k.box(M.hull,.5,.95,d/nz*.42,x+s*(w/2+.1),-.02,Z).box(h.g,.05,.05,.9,x+s*(w/2+.02),.25,Z+d/nz*.36)}}};
 const fire=(c,o)=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(2.2),transparent:true,opacity:o,blending:T.AdditiveBlending,depthWrite:false});
-const lampOff=std('#2b3236',.5,.2),hourMat=[lampOff,glow('#ffd9a0',.35),glow('#ffd9a0',.9),glow('#ffd9a0',1.9)];
+const lampOff=std('#2b3236',.5,.2),hourMat=[lampOff,glow('#ffd9a0',.16),glow('#ffd9a0',.45),glow('#ffd9a0',.95)];
 const bowl=c=>{const m=std(c,.5,.15);m.side=T.DoubleSide;return m},DISH=bowl('#d6d1c6'),dim=(c=>k=>c[k]||(c[k]=std('#'+new T.Color(k).multiplyScalar(.5).getHexString(),.6,.15)))({}),lit=(c=>k=>c[k]||(c[k]=bowl(k)))({});
 let part={},sig={},color='#7fdcff',kind='plain';
 const deck=(t,key,x,z,label)=>{const m={key,...shape(t,color)};m.pos=V(x,0,z);put(m.g,x,0,z);const h=hit(12,8,12,{deck:m});h.position.y=3;m.g.add(h);decks.push(m);tag('',()=>view.d<150?{p:V(x,9.4,z),h:label}:null);return m};
@@ -33,12 +35,16 @@ function build(){
  for(const t of[...tags])untag(t);for(const c of[...world.children])wipe(c);drones.clear();pend.clear();coming.clear();hauls.length=dying.length=decks.length=flights.length=sats.length=hits.length=0;part={};sig={};follow=null;
  const p=st.projects.find(p=>p.name==here);kind=p.kind;color=HUE[p.planet]||HUE.rust;setPlanet(p.planet);const h=tint(color),k=new Kit;
  truss(k,0,0,124,true);truss(k,0,14,30,false);
- k.box(M.hull,12,5,12,0,1.5,0).box(M.mid,8,4,8,0,5.5,0).cyl(M.hull,3.2,3,0,9,0,2.6,24).cyl(M.win,3.05,.4,0,9.2,0,3.05,24).cyl(M.dark,.2,7,0,13.5,0).box(M.dark,3,2,24,0,-.6,-13);
+ k.box(M.mid,10.6,5,10.6,0,1.5,0).box(M.hull,12.2,1.3,12.2,0,.2,0).box(M.dark,11.4,.7,11.4,0,3.1,0).box(M.mid,7.6,4,7.6,0,5.5,0).box(M.dark,8.4,.6,8.4,0,6.4,0).cyl(M.hull,3.2,3,0,9,0,2.4,12).cyl(M.win,2.9,.1,0,9.3,0,2.9,24).cyl(M.dark,3.1,.5,0,10,0,2.6,12);
+ for(const a of[-1,1])for(const b of[-1,1])k.box(M.hull,1.7,6.4,1.7,a*5.2,1.6,b*5.2).box(M.dark,.8,3.4,.8,a*3.6,6.6,b*3.6).box(NAV,.1,.1,.1,a*5.2,4.9,b*5.2);
+ for(let i=0;i<7;i++)k.box(M.dark,.12,2.6-(i%3)*.4,1.5,-3.1+i*1.02,3.3,5.3).box(M.hull,.7,.5+(i*5%4)*.3,.5,-3+i*1.05,4.1,3.95);
+ for(const[y,z,w]of[[1.9,5.33,11],[.95,5.33,11],[5.2,3.83,7],[7.1,3.83,7]])for(let i=0;i<w*2;i++)if((i*13+y*10|0)%5<2)k.box(M.win,.24,.08,.04,-w/2+.4+i*.46,y,z);
+ k.cyl(M.dark,.16,7,.4,13.2,0,.05,8).cyl(M.dark,.08,4.6,-.9,12,.5,.03,6).cyl(M.dark,.07,3.4,1.3,11.6,-.6,.03,6).box(M.dark,2.4,.1,.1,.4,13.4,0).box(M.hull,1.1,1.2,1.4,-1,10.8,-.7).box(NAV,.12,.12,.12,.4,16.8,0).box(M.dark,3,2,24,0,-.6,-13);
  k.cyl(M.mid,2.6,5,0,2,-27,2.6,24,Math.PI/2).add(M.dark,new T.TorusGeometry(14,.9,10,72),0,2,-27);for(let i=0;i<4;i++)k.box(M.mid,26,.7,.7,0,2,-27,0,0,i*Math.PI/4);
  /* the ring is a clock: 24 lamps, now at the top, going back clockwise */
  part.hours=[];for(let i=0;i<24;i++){const a=Math.PI/2+i/24*6.2832,b=new T.Mesh(new T.BoxGeometry(3,2,3.2),lampOff);b.rotation.z=a+Math.PI/2;b.castShadow=true;put(b,Math.cos(a)*14,2+Math.sin(a)*14,-27);part.hours.push(b)}
  /* idle racks, one for each way of stopping */
- [['ask','Waiting for your answer'],['cut','Stopped before finishing'],['done','Finished']].forEach(([key,label],i)=>{const x=-19-17*i;plat(k,x,0,13,13,key=='done'?VOLT:tint(IDLE[key]));if(key=='done')charger(k,x);const m={key,pos:V(x,0,0)};decks.push(m);const b=hit(13,2,13,{deck:m});put(b,x,.5,0);tag('',()=>{const n=mine().filter(a=>look4(a)&&!up(a)&&a.stop==key).length;return{p:V(x,[5,10,11][i],i==2?-9:-6),h:view.d<150||n&&key!='done'?`${label} <b>${n}</b>`:''}})});
+ [['ask','Waiting for your answer'],['cut','Stopped before finishing'],['done','Finished']].forEach(([key,label],i)=>{const x=-19-17*i;if(key=='done')charger(k,x);else plat(k,x,0,13,13,tint(IDLE[key]));const m={key,pos:V(x,0,0)};decks.push(m);const b=hit(13,2,13,{deck:m});put(b,x,.5,0);tag('',()=>{const n=mine().filter(a=>look4(a)&&!up(a)&&a.stop==key).length;return{p:V(x,[5,10,16.5][i],i==2?-9:-6),h:view.d<150||n&&key!='done'?`${label} <b>${n}</b>`:''}})});
  deck('dock','read',19,0,'Reading');deck('shop','write',36,0,'Thinking and writing');deck('gate','run',53,0,'Running commands');
   part.tug={g:droneGeo('#ffb347',true),pos:PARK.clone()};put(part.tug.g,PARK.x,PARK.y,PARK.z);
  if(kind=='research'){plat(k,-6+0,28,34,14,h);truss(k,-6,20,6,false);plat(k,34,28,40,15,h);k.box(M.dark,8,.8,2,12.5,-.2,28);
@@ -67,16 +73,19 @@ const rank=t=>t.state=='work'?t.local||t.edits?0:1:2+['use','new','done'].indexO
 const shipL=t=>1.6+Math.min(3.4,Math.sqrt(t.kb/1e6)*1.45),LOOSE=tint('#ff4d5e'),LOCAL='#ff7a2a';
 const slot=(t,i)=>{const L=shipL(t),r=Math.max(2,Math.floor((L-.2)/.63));return V((i%3-1)*.63,.81+(i/(3*r)|0)*.54,-L/2+.45+((i/3|0)%r)*.63)};
 function shipAt(k,t,p){const L=shipL(t),done=t.state=='done',n=Math.min(onShip(t),72);
- k.box(done?M.mid:M.hull,1.95,1.1,L,p.x,p.y,p.z).box(M.dark,2.9,.35,L*.5,p.x,p.y-.2,p.z-L*.15);for(const s of[-1,1])k.cyl(M.dark,.4,.7,p.x+s*.48,p.y,p.z-L/2-.3,.32,12,Math.PI/2);k.box(t.use?tint(color).g:lampOff,1.1,.2,.08,p.x,p.y+.2,p.z+L/2+.04);
+ const m=done?F.mid:F.hull,b=-L/2,f=L/2,side=(w,n,q)=>[[-w,b],[-w,f-q],[-n,f+.55],[n,f+.55],[w,f-q],[w,b]],at=(M,w,h,d,X,Y,Z,...o)=>k.box(M,w,h,d,p.x+X,p.y+Y,p.z+Z,...o);
+ slab(k,m,side(.98,.4,.15),.26,p.x,p.y+.29,p.z);slab(k,F.dark,side(.8,.3,.3),.5,p.x,p.y-.2,p.z);slab(k,m,side(.5,.2,.5),.3,p.x,p.y-.5,p.z);
+ for(const s of[-1,1]){at(m,.34,.5,L*.56,s*1.16,.02,-L*.17);at(F.dark,.2,.28,L*.34,s*1.38,-.02,-L*.12);k.cyl(F.dark,.24,.6,p.x+s*1.16,p.y+.02,p.z+b-.22,.17,12,Math.PI/2).cyl(F.dark,.3,.55,p.x+s*.42,p.y-.06,p.z+b-.25,.22,12,Math.PI/2);at(F.dark,.07,.2,L-.3,s*.96,.62,-.1);at(F.dark,.5,.08,.4,s*1.5,-.1,-L*.32)}
+ at(F.dark,.62,.24,.5,0,.5,f+.05);at(F.dark,.03,.7,.03,-.3,.9,f+.1);at(t.use?tint(color).g:lampOff,.46,.05,.04,0,.52,f+.31);at(t.use?tint(color).g:lampOff,.04,.04,.7,.72,.2,f-.4);
  for(let i=0;i<n;i++){const s=slot(t,i);crate(k,i<t.n-t.local?color:LOCAL,...CR,p.x+s.x,p.y+s.y,p.z+s.z,i)}
- if(t.edits){k.cyl(M.dark,.05,1.9,p.x+1.2,p.y+.8,p.z+L/2-.3).add(LOOSE.g,new T.SphereGeometry(.2,12,8),p.x+1.2,p.y+1.85,p.z+L/2-.3);for(let i=0;i<Math.min(t.edits,12);i++)crate(k,'#ff4d5e',.44,.36,.44,p.x-.9+(i%4)*.62,.86,p.z+L/2+.7+(i/4|0)*.6,i,i*1.3+.4,i%3==1?.35:0)}}
+ if(t.edits){k.cyl(F.dark,.035,1.5,p.x+1.2,p.y+.8,p.z+L/2-.5,.02,6).box(LOOSE.g,.13,.13,.13,p.x+1.2,p.y+1.6,p.z+L/2-.5);for(let i=0;i<Math.min(t.edits,12);i++)crate(k,'#ff3a4c',.44,.36,.44,p.x-.9+(i%4)*.62,.86,p.z+L/2+1.05+(i/4|0)*.6,i,i*1.3+.4,i%3==1?.35:0)}}
 const berthCols=n=>Math.max(19,Math.ceil(n/3)),coming=new Set;
 const berth=(i,n)=>{const c=berthCols(n);return V(-11+(i%c)*80/(c-1),1.7,47+(i/c|0)*6.8)};
 /* counts that change while you watch */
 function refresh(){const w=st.work[here],F=st.facts;(part.hours||[]).forEach((b,i)=>{const m=w?.hours[i]||0;b.material=hourMat[m?m<8?1:m<30?2:3:0]});
  if(kind=='research'&&F.backtests){const b=F.backtests;part.towers.forEach((t,i)=>{t.l.visible=i<b.running.length;t.o.visible=!t.l.visible});
   const s=b.week.map(j=>j.id).join()+'|'+b.queued;if(sig.yard!=s){const old=sig.ids;if(old)b.week.filter(j=>!old.has(j.id)).slice(0,3).forEach((_,i)=>fly({small:true,pad:V(34,6,28),wait:3,delay:i*2}));sig.ids=new Set(b.week.map(j=>j.id));sig.yard=s;
-   if(part.yard)wipe(part.yard);const k=new Kit;b.week.slice().reverse().slice(0,168).forEach((j,i)=>{const c=i%14,r=(i/14|0)%4,y=i/56|0;k.box(!j.ok?dim('#ff5d6c'):j.r>0?dim(color):M.mid,2.3,1.5,2.7,34-17.5+c*2.7,1.4+y*1.55,28-5+r*3.3)});
+   if(part.yard)wipe(part.yard);const k=new Kit;b.week.slice().reverse().slice(0,168).forEach((j,i)=>{const c=i%14,r=(i/14|0)%4,y=i/56|0;crate(k,!j.ok?'#c2414d':j.r>0?color:'#8d8a82',2.3,1.45,2.7,34-17.5+c*2.7,1.4+y*1.55,28-5+r*3.3,i)});
    for(let i=0;i<Math.min(b.queued,12);i++)k.box(tint('#ff8a3c').p,1.6,1.3,1.6,-1.5+(i%3)*2.4,1.3+(i/12|0)*1.4,23.5+(i/3|0)*2.4);part.yard=k.out();world.add(part.yard)}}
  if(kind=='research'&&F.code){const c=F.code;if(sig.push&&sig.push!=c.last)fly({big:true,n:c.sent,pad:V(66,3.4,30),leave:true});sig.push=c.last;const aboard=Math.max(0,c.loaded-(pend.get('cargo')||0));if(sig.load!=aboard){sig.load=aboard;if(part.ship)wipe(part.ship);part.ship=freighter(aboard);put(part.ship,66,3.4,30)}}
  {const l=sig.list=parked(),s=l.map(t=>[t.path,t.state,onShip(t),t.local,t.edits,t.use]).join()+[...coming];if(sig.trees!=s&&(l.length||sig.berths)){sig.trees=s;const old=sig.docked,was=sig.was;
@@ -120,24 +129,41 @@ function sync(){if(!st.projects.length)return;
  for(const d of drones.values())if(d.n==null){let i=0;while(n[d.key].has(i))i++;n[d.key].add(i);d.n=i;d.nk=d.key}
  newCommits();refresh();const g=st.agents.filter(a=>a.project),w=waiting();$('s1').innerHTML=`<b>${g.filter(busy).length}</b> working${g.filter(holds).length?`, <b>${g.filter(holds).length}</b> waiting for a task`:''}`;$('ops').innerHTML=`Operations${w.length?` <b>${w.length} idle</b>`:''}`;$('where').textContent=here;$('err').textContent=st.error||'';
  rows();head();const wt=st.facts.trees||[],ww=wt.filter(t=>t.state=='work').length;$('bw').innerHTML=`Worktrees${ww?` <b>${ww} unfinished</b>`:''}`;if(!$('board').hidden)drawBoard();if(!$('map').hidden)drawMap();first=false}
-/* ---------- the finished dock is a charging station: 25 pads on a floor, each with a post whose arm plugs into the agent on it. More floors open when it is full.
-   The power bank behind it lights one more band for each agent plugged in, up to 24 ---------- */
-const VOLT=tint('#b6ff3c'),PLUG=glow('#b6ff3c',1.5),FLOOR=2.1,pad=n=>V(-4.8+(n%5)*2.4,(n/25|0)*FLOOR,4.8-((n/5|0)%5)*2.4);
-const bolt=()=>{const p=new T.Shape;[[.35,1.7],[-.85,-.2],[-.1,-.2],[-.4,-1.7],[.85,.35],[.1,.35]].forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));const g=new T.ExtrudeGeometry(p,{depth:.3,bevelEnabled:false}).translate(0,0,-.15);g.setIndex([...Array(g.attributes.position.count).keys()]);return g};
-function charger(k,x){plat(k,x,-9.4,11,4.6,VOLT);
- for(const s of[-1,1]){k.box(M.dark,.35,.3,3.4,x+s*2.6,.7,-7.2).box(M.dark,.35,.3,3.4,x+s*3.4,.7,-7.2);for(const c of[2.2,4.2])k.cyl(M.dark,.95,.4,x+s*c,.8,-9.6).cyl(M.mid,.7,3.1,x+s*c,2.4,-9.6).cyl(M.hull,.9,.35,x+s*c,4.1,-9.6,.65)}
- k.box(M.mid,1.5,1.4,1.5,x,1.3,-9.6).box(M.dark,.35,4.6,.35,x,3.8,-9.6).cyl(M.dark,2.35,.3,x,7.6,-9.6,2.35,40,Math.PI/2).add(VOLT.g,new T.TorusGeometry(2.3,.13,8,48),x,7.6,-9.43).add(VOLT.g,bolt(),x,7.6,-9.3)}
-function charge(dt,t){const m=decks.find(m=>m.key=='done');if(!m)return;if(!calm)PLUG.color.copy(VOLT.p.color).multiplyScalar(1.5+Math.sin(t*2.4)*.45);
+/* ---------- the finished dock is where agents recharge: 25 cradles on a floor, each with a boom that plugs into the agent on it. More floors open when it is full.
+   Power comes from the reactor behind it. A conduit in the deck is lit only as far as the agents it feeds, and the gauge on the reactor shows one tick for each, up to 24 ---------- */
+const ARC='#a9d8ff',PLUG=glow(ARC,1.1),CORE=glow('#d6ecff',2.6),FAINT=glow(ARC,.32),NAV=glow('#ff4a38',2.2),FLOOR=2.2,pad=n=>V(-4.8+(n%5)*2.4,(n/25|0)*FLOOR,4.8-((n/5|0)%5)*2.4);
+function charger(k,x){const z=-10,b=(m,w,h,d,X,y,Z,...o)=>k.box(m,w,h,d,x+X,y,Z,...o),c=(m,r,h,X,y,Z,...o)=>k.cyl(m,r,h,x+X,y,Z,...o);
+ /* deck, stepped underneath, with buttresses and a few marker lights in place of a bright rim */
+ b(G.deck,13,.5,13,0,.36,0);b(G.dark,12.4,.7,12.4,0,-.2,0);b(G.dark,8.5,1.3,9,0,-1.1,0);b(G.hull,3,1.6,5,0,-2.2,-.5);b(G.dark,.5,3.4,.5,1,-4,-1);
+ for(const e of[-1,1]){for(const q of[-4.6,-1.5,1.7,4.4]){b(G.hull,.5,.95,1.5,e*6.5,.05,q);b(G.dark,.3,.5,.7,e*6.8,-.1,q)}for(const q of[-4.2,-.6,3.8])b(G.hull,1.7,.9,.45,q*e,.05,6.55);b(FAINT,1.1,.05,.05,e*4.9,.4,6.53);b(FAINT,.05,.05,1.1,e*6.53,.4,5.3);for(const f of[-1,1])b(NAV,.09,.09,.09,e*6.45,.7,f*6.45)}
+ /* reactor: ribs around a thin column of plasma, on a stepped base */
+ b(G.dark,11.5,1.1,5,0,-.1,z);b(G.deck,9.6,1.5,4.2,.4,1.1,z);b(G.hull,5,1.3,3.6,0,2.4,z);b(G.dark,2.2,.5,3.4,0,.5,-7.3);
+ c(G.dark,1.9,.9,0,3.4,z,1.5,12);c(CORE,.2,7.6,0,7.4,z,.2,10);for(let i=0;i<9;i++)c(i%3?G.dark:G.hull,i%3?1.12:1.4,i%3?.26:.44,0,4.2+i*.8,z,i%3?1.12:1.4,12);
+ for(const[p,q]of[[1,1],[-1,1],[1,-1],[-1,-1]])b(G.dark,.26,7.2,.26,p*1.02,7.3,z+q*1.02);b(G.hull,.8,7.5,.7,0,7.3,z-1.35);
+ c(G.hull,1.6,.8,0,11.4,z,1.1,12);b(G.dark,1.1,1.2,1.1,.1,12.3,z);c(G.dark,.09,3.6,.35,14.4,z,.03,6);c(G.dark,.05,1.9,-.3,13.7,z,.02,6);b(NAV,.11,.11,.11,.35,16.2,z);
+ /* radiators, uneven on purpose */
+ for(let i=0;i<7;i++){const h=4.6-Math.abs(i-2)*.45;b(G.dark,.1,h,2.7,2.7+i*.42,1.8+h/2,z-.2);b(G.hull,.14,.16,2.8,2.7+i*.42,1.85+h,z-.2)}b(G.dark,3.1,.22,.3,3.95,3.2,z+1.25);b(G.dark,3.1,.22,.3,3.95,4.7,z+1.05);
+ /* control block, tanks and pipes on the other side */
+ b(G.hull,2.5,2.6,2.7,-3.5,3,z-.2);b(G.dark,1.7,1.1,2,-3.8,4.8,z-.3);b(G.dark,2.7,.2,2.9,-3.5,3.3,z-.2);for(const[y,n]of[[2.6,5],[3.75,4]])for(let i=0;i<n;i++)if((i*7+n)%3)b(M.win,.2,.07,.03,-4.4+i*.42,y,z+1.17);
+ c(G.dark,.05,3.4,-4.3,6.6,z-.5,.02,6);c(G.dark,.04,2.3,-3.3,6.3,z-.2,.02,6);b(NAV,.09,.09,.09,-4.3,8.3,z-.5);for(const q of[0,1])c(G.hull,.42,2.6,-5.2-q*.1,2.2+q*.9,z+.3,.42,14,Math.PI/2);
+ for(const p of[-1.7,-1.35,1.5])c(G.dark,.13,3.6,p,1.1,-7.6,.13,8,Math.PI/2);
+ /* trenches the conduits lie in */
+ for(let i=0;i<5;i++)b(G.black,.2,.03,12.1,-3.6+i*2.4,.615,-.35);b(G.black,10,.03,.2,1.2,.615,-6.2);
+ const l=new T.PointLight(ARC,1.1,24,2);l.position.set(x,6,z+2.4);world.add(l)}
+function charge(dt,t){const m=decks.find(m=>m.key=='done');if(!m)return;if(!calm)PLUG.color.copy(FAINT.color).multiplyScalar(3.2+Math.sin(t*1.7)*.6);
  const on=new Set;let top=24;for(const d of drones.values())if(d.key=='done'){top=Math.max(top,d.n);if(!d.at&&!d.haul&&d.pos.distanceTo(spot(d))<.08&&Math.abs(Math.sin(d.g.rotation.y))<.08)on.add(d.n)}
  part.full=on.size>10;const slots=((top/25|0)+1)*25,arms=part.arms||(part.arms=[]);
- while(arms.length<slots){const p=pad(arms.length),a=new Kit().box(M.mid,.95,.09,.16,-.48,0,0).box(M.dark,.2,.2,.24,-.88,-.03,0).out();put(a,m.pos.x+p.x+1.2,1.52+p.y,p.z-.45);a.rotation.z=-1.5;arms.push(a)}
+ while(arms.length<slots){const p=pad(arms.length),a=new Kit().box(G.dark,.98,.1,.1,-.47,.04,0).box(G.hull,.4,.17,.17,-.3,.02,0).box(G.black,.5,.05,.05,-.55,-.05,.07).box(G.dark,.16,.22,.26,-.88,-.03,0).out();put(a,m.pos.x+p.x+1.2,1.52+p.y,p.z-.45);a.rotation.z=-1.5;arms.push(a)}
  while(arms.length>slots)wipe(arms.pop());
  arms.forEach((a,i)=>{const to=on.has(i)?0:-1.5,v=to-a.rotation.z;a.rotation.z+=Math.sign(v)*Math.min(Math.abs(v),dt*3)});
  const lit=[...on].filter(i=>arms[i].rotation.z>-.05).sort((a,b)=>a-b),s=slots+':'+lit;if(sig.volt==s)return;sig.volt=s;if(part.volt)wipe(part.volt);const k=new Kit,has=new Set(lit),X=m.pos.x;
- for(let f=1;f<slots/25;f++){const y=.55+f*FLOOR;for(const sx of[-1,1])for(const sz of[-1,1])k.box(M.dark,.3,FLOOR,.3,X+sx*6.15,y-FLOOR/2,sz*6.15);for(const e of[-1,1])k.box(M.mid,12.6,.2,.3,X,y,e*6.15).box(M.mid,.3,.2,12.6,X+e*6.15,y,0);for(let r=0;r<5;r++)for(const e of[-.42,.42])k.box(M.mid,12.3,.12,.16,X,y,4.8-r*2.4+e)}
- for(let i=0;i<slots;i++){const p=pad(i),x=X+p.x,y=p.y,z=p.z,g=has.has(i)?PLUG:lampOff;k.box(M.dark,1.5,.1,1.5,x,.67+y,z).box(M.dark,.22,.95,.3,x+1.2,1.05+y,z-.45).box(g,.24,.5,.08,x+1.2,1.15+y,z-.27);for(const e of[-1,1])k.box(g,1.5,.05,.08,x,.73+y,z+e*.72).box(g,.08,.05,1.5,x+e*.72,.73+y,z)}
- [-4.2,-2.2,2.2,4.2].forEach((c,j)=>{for(let b=0;b<6;b++)k.cyl(lit.length>b*4+j?PLUG:lampOff,.78,.2,X+c,1.25+b*.46,-9.6)});
- part.volt=k.out();world.add(part.volt)}
+ for(let f=1;f<slots/25;f++){const y=.55+f*FLOOR;for(const sx of[-1,1]){for(const sz of[-1,0,1])k.box(G.dark,.28,FLOOR,.28,X+sx*6.2,y-FLOOR/2,sz*6.2);for(const sz of[-1,1])k.box(G.dark,.1,.1,6.5,X+sx*6.2,y-FLOOR/2,sz*3.1,0,sz*.33)}for(const e of[-1,1])k.box(G.hull,12.7,.24,.24,X,y,e*6.2).box(G.hull,.24,.24,12.7,X+e*6.2,y,0);for(let r=0;r<5;r++)for(const e of[-.42,.42])k.box(G.dark,12.3,.12,.14,X,y,4.8-r*2.4+e)}
+ for(let i=0;i<slots;i++){const p=pad(i),x=X+p.x,y=p.y,z=p.z,g=has.has(i)?PLUG:G.black;for(const e of[-1,1])k.box(G.hull,.2,.12,1.7,x+e*.78,.67+y,z).box(G.dark,.3,.2,.3,x+e*.78,.7+y,z+.62).box(G.dark,.3,.2,.3,x+e*.78,.7+y,z-.62);
+  k.box(G.dark,1.4,.06,.24,x,.64+y,z).box(G.dark,.26,.3,.6,x+1.2,.75+y,z-.45).box(G.hull,.17,.72,.2,x+1.2,1.15+y,z-.45).box(g,.05,.3,.03,x+1.2,1.2+y,z-.335)}
+ for(let c=0;c<5;c++){const rows=lit.filter(i=>i%5==c).map(i=>(i/5|0)%5);if(rows.length){const far=pad(Math.max(...rows.map(r=>4-r))==0?20:Math.min(...rows)*5).z-.45;k.box(PLUG,.045,.03,far+6.2,X-3.6+c*2.4,.632,(far-6.2)/2)}}
+ if(lit.length)k.box(PLUG,9.6,.03,.045,X+1.2,.632,-6.2);
+ for(let i=0;i<24;i++)k.box(i<lit.length?PLUG:G.black,.34,.09,.04,X+(i%2?.24:-.24),4.35+(i>>1)*.52,-8.87);
+ k.box(G.dark,1.1,6.7,.12,X,7.2,-8.95);part.volt=k.out();world.add(part.volt)}
 const spot=d=>{if(d.key=='done')return pad(d.n).add(V(decks.find(m=>m.key=='done').pos.x,1.04,0));const n=d.n,p=decks.find(m=>m.key==d.key).pos;return d.key=='write'?V(p.x-2.7+(n%3)*2.7,1.75+(n/6|0)*4,p.z-1.3+((n/3|0)%2)*2.6):d.key in IDLE?V(p.x-4.8+(n%5)*2.4,1.5+(n/25|0)*2,p.z+4.8-((n/5|0)%5)*2.4):V(p.x-4.4+(n%5)*2.2,2,p.z+4.2+(n/5|0)*2.2)};
 /* ---------- visits: an agent flies to the object its latest tool call names, and works on it there ---------- */
 const VERB={read:'reading',write:'writing to',run:'running in'};

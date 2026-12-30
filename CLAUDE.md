@@ -50,7 +50,13 @@ Run all tests before committing. When a change is visual, take screenshots and l
 
 ## Finished dock
 
-A charging station. A pad, post and arm light up only when an agent is plugged in there, and the power bank lights one band for each, up to 24.
+Where agents recharge. A boom, lamp and deck conduit light up only for an agent that is plugged in there, and the reactor's gauge
+shows one tick for each, up to 24.
+
+## Look
+
+EVE Online, not a cartoon: dark plated metal (`G` in `engine.js`, panels at real scale), uneven silhouettes with masts and fins, and
+light only as thin lines, small windows and navigation lights. No icons, signs, neon rims or bright toy colours.
 
 ## Worktree ships and commits
 
