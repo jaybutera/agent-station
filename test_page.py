@@ -65,6 +65,8 @@ with sync_playwright() as p:
         wait(500)
     else:
         raise AssertionError('every finished agent is plugged in: %s, %s' % (n, g.evaluate('sig.volt')))
+    wrong = g.evaluate('''[...drones.values()].filter(d=>d.lamp.material!=STATUS[d.busy?'busy':d.hold?'hold':d.key]).map(d=>d.name)''')
+    assert not wrong, ('every agent shows its status colour', wrong)
     for button, panel in (('#ops', '#board'), ('#bw', '#yard'), ('#bm', '#map')):
         g.click(button)
         wait(700)

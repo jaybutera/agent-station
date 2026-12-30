@@ -58,6 +58,10 @@ shows one tick for each, up to 24.
 EVE Online, not a cartoon: dark plated metal (`G` in `engine.js`, panels at real scale), uneven silhouettes with masts and fins, and
 light only as thin lines, small windows and navigation lights. No icons, signs, neon rims or bright toy colours.
 
+Colour carries meaning, so it must read from the overview. Agents have pale hulls and a status plate in the list's colours (green
+working, blue waiting for a task, orange asking you, red stopped, grey finished). Each dock has its own deck tone. A worktree's berth
+is painted orange if work exists only on this Mac, the station's colour if it is unmerged but pushed, grey if nothing is left to merge.
+
 ## Worktree ships and commits
 
 - A box on a ship is one commit that is not in master: orange exists only on this Mac, the station's colour is on GitHub too.

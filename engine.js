@@ -61,8 +61,10 @@ const armour=(()=>{const N=1024,mk=()=>{const c=document.createElement('canvas')
 const plated=(c,r,m,tile=6)=>{const s=std(c,r,m,armour[0]);s.bumpMap=armour[1];s.bumpScale=.05;s.tile=tile;return s};
 const G={deck:plated('#565b5f',.6,.3,15),hull:plated('#7f8486',.5,.35),dark:plated('#33373b',.62,.3),black:std('#0d0e10',.8,.2)};
 const M={hull:plated('#7f8486',.5,.35,11),mid:plated('#575c60',.58,.32,11),dark:G.dark,pit:std('#121416',.85,.1),wall:plated('#6a6f72',.56,.32,10),solar:std('#1c2230',.4,.5),win:glow('#ffd9a0',1.5),sig:glow('#ff8a3c',1.9)};
+/* painted decks, one tone for each part of the station, and flat worn paint for lines on them */
+const decks0={},floor=c=>decks0[c]||(decks0[c]=plated(c,.62,.25,15)),lines={},stripe=c=>lines[c]||(lines[c]=(()=>{const m=std(c,.75,.05);m.color.multiplyScalar(.6);return m})());
 /* the same metals with smaller panels, for craft */
-const fine=(c,r,m)=>{const x=plated(c,r,m);x.tile=4.5;x.bumpScale=.03;return x},F={hull:fine('#8f9496',.48,.38),mid:fine('#565b5f',.56,.34),dark:fine('#2f3337',.6,.3)};
+const fine=(c,r,m)=>{const x=plated(c,r,m);x.tile=4.5;x.bumpScale=.03;return x},F={hull:fine('#8f9496',.48,.38),mid:fine('#565b5f',.56,.34),dark:fine('#2f3337',.6,.3),pale:fine('#dad6ca',.5,.15),grey:fine('#6b7074',.55,.3)};
 /* size the plating to the shape: one repeat for every `tile` units */
 const fitUV=(g,s,sizes)=>{const u=g.attributes.uv,o=[R(),R()];for(let i=0;i<u.count;i++){const[a,b]=sizes(i);u.setXY(i,o[0]+u.getX(i)*a/s,o[1]+u.getY(i)*b/s)}return g};
 
@@ -96,7 +98,7 @@ function crate(k,c,w,h,d,x,y,z,n=0,ry=0,rx=0){const m=crateMat(c),e=Math.min(w,h
 /* ---------- block geometry ---------- */
 function shape(t,c){
  const b=new Kit,h=tint(c),spin=[];
- b.box(M.dark,12,.9,12,0,0,0).box(G.deck,11.2,.25,11.2,0,.5,0).box(M.mid,8,1.2,8,0,-1,0).box(M.dark,5,1,5,0,-2,0);
+ b.box(M.dark,12,.9,12,0,0,0).box(floor('#5f6d78'),11.2,.25,11.2,0,.5,0).box(M.mid,8,1.2,8,0,-1,0).box(M.dark,5,1,5,0,-2,0);
  for(const s of[-1,1])b.box(M.hull,4.6,.9,.5,-2.4*s,0,s*6.1).box(h.g,2.2,.05,.05,3.6*s,.2,s*6.02).box(h.p,1.6,.06,.9,s*4.6,.65,5).box(M.mid,.5,2.6,.5,s*5,-1.6,4.6).box(M.mid,.5,2.6,.5,s*5,-1.6,-4.6);
  for(let i=0;i<9;i++)b.box(i%3?M.mid:M.dark,.4+R(),.3+R()*.6,.4+R(),-5+R()*10,.8,-5.1+R()*.6);
  if(t=='shop'){b.box(M.wall,8.6,3,.35,0,2.1,-4).box(M.wall,.35,3,7,-4.3,2.1,-.6).box(M.wall,.35,3,7,4.3,2.1,-.6).box(M.wall,8.6,1,.35,0,1.1,2.9).box(M.win,8,.22,.12,0,1.9,2.9).box(M.pit,8.2,.1,6.6,0,.68,-.6);
@@ -117,9 +119,11 @@ function shape(t,c){
  if(t=='depot'){for(const x of[-3.4,0,3.4])for(const z of[-3,0])for(let y=0;y<2+((x+z)%2?1:0);y++)b.box(R()<.35?h.p:R()<.5?M.hull:M.mid,2.9,1.3,2.4,x,1.35+y*1.4,z);for(const s of[-1,1])b.box(M.dark,.3,5.6,.3,s*5.2,3.3,-4.4).box(M.dark,.3,5.6,.3,s*5.2,3.3,1.6);b.box(M.mid,10.8,.4,.4,0,6,-4.4).box(M.mid,10.8,.4,.4,0,6,1.6)}
  const g=b.out();if(spin.length)g.add(...spin);return{g,scan:spin[0]}}
 
-const droneGeo=(c,lead)=>{const k=new Kit,h=tint(c),s=lead?1.5:1;k.box(F.hull,.7*s,.42*s,1.1*s,0,0,0).box(F.dark,.5*s,.3*s,.4*s,0,.05,.65*s).box(h.g,.34*s,.045*s,.05,0,.1*s,.86*s).box(F.mid,.5*s,.12*s,.5*s,0,.24*s,-.1*s).box(h.p,.73*s,.05*s,.09*s,0,.185*s,.3*s).box(F.dark,.2*s,.12*s,.36*s,0,.22*s,-.45*s).box(h.g,.03*s,.03*s,.4*s,.36*s,0,.1*s).box(h.g,.03*s,.03*s,.4*s,-.36*s,0,.1*s);
- for(const x of[-1,1])for(const z of[-1,1])k.cyl(F.mid,.17*s,.3*s,x*.52*s,0,z*.42*s,.17*s,10).cyl(M.win,.1*s,.05,x*.52*s,-.18*s,z*.42*s,.1*s,8);
+const droneGeo=(c,lead)=>{const k=new Kit,h=tint(c),s=lead?1.5:1;k.box(F.pale,.7*s,.42*s,1.1*s,0,0,0).box(F.dark,.5*s,.3*s,.4*s,0,.05,.65*s).box(h.g,.34*s,.045*s,.05,0,.1*s,.86*s).box(F.pale,.5*s,.1*s,.5*s,0,.23*s,-.1*s).box(h.p,.73*s,.05*s,.09*s,0,.185*s,.3*s).box(F.dark,.2*s,.12*s,.36*s,0,.22*s,-.45*s).box(h.g,.03*s,.03*s,.4*s,.36*s,0,.1*s).box(h.g,.03*s,.03*s,.4*s,-.36*s,0,.1*s);
+ for(const x of[-1,1])for(const z of[-1,1])k.cyl(F.grey,.17*s,.3*s,x*.52*s,0,z*.42*s,.17*s,10).cyl(M.win,.1*s,.05,x*.52*s,-.18*s,z*.42*s,.1*s,8);
  if(lead)k.box(F.mid,.1,1.1,.1,0,.8,-.5).box(M.sig,.14,.14,.14,0,1.4,-.5);return k.out()};
+/* lit in the colour of what the agent is doing, the same colours as the list on the left */
+const statusGeo=lead=>{const s=lead?1.5:1,l=[[.44,.05,.42,0,.3,-.08],[.05,.09,.7,.365,.05,-.05],[.05,.09,.7,-.365,.05,-.05],[.4,.06,.05,0,.1,.87]].map(([w,h,d,x,y,z])=>new T.BoxGeometry(w*s,h*s,d*s).translate(x*s,y*s,z*s));return T.BufferGeometryUtils.mergeBufferGeometries(l)};
 const shipGeo=c=>{const k=new Kit,h=tint(c);k.box(F.hull,1.9,1.3,3,0,.2,1.6).box(M.win,1.4,.28,.1,0,.5,3.12).box(F.dark,1,1,4.4,0,0,-1.4);for(const s of[-1,1])k.box(h.p,1.2,1.1,1.7,s*1.1,0,-.6).box(F.mid,1.2,1.1,1.7,s*1.1,0,-2.5).cyl(F.dark,.55,1.3,s*.9,0,-4.1,.4,14,Math.PI/2).cyl(h.g,.36,.1,s*.9,0,-4.8,.36,14,Math.PI/2);const g=k.out();g.scale.setScalar(.85);return g};
 
 /* ---------- camera: drag moves, wheel zooms, right-drag turns. `follow` keeps it on one drone ---------- */
