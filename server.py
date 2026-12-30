@@ -227,6 +227,14 @@ HERDR = re.compile(r'\bherdr (?:agent|pane) (?:read|prompt|get|send-keys|send-te
 tree_pat = [None, None, {}]
 
 
+def trees_of(a):
+    """The open worktrees an agent works in, at most three."""
+    opened = {t['path'] for t in trees.found['trees'] if not t['main']}
+    home = [p for p in opened if trees.mentions([p, p.replace('~', trees.HOME, 1)]).match(a['cwd'] or '')]
+    now = [a['to']['id']] if a['to'] and a['to']['kind'] == 'tree' and a['to']['how'] != 'read' else []
+    return [p for p in dict.fromkeys(home + now + trees.worked(a['id'])) if p in opened][:3]
+
+
 def made_by(c, agents):
     """Which agent made a commit: the last one that ran git commit just before it, naming that folder or working inside it. None if you made it yourself."""
     pat, best = trees.mentions([c['path'], c['path'].replace('~', trees.HOME, 1)]), None
@@ -779,6 +787,8 @@ def state():
                 t = x.pop('t', None)
                 x['to'] = aim_at(t, a['id'], by_name, ids) if t else None
         cache[:] = [time.time(), {'agents': out}]
+        for a in out:                                # the open worktrees it works in: its folder, what it changes now, then where it did most
+            a['trees'] = trees_of(a)
         at_trees = {x['to']['id'] for a in out for x in (a, *a['subs']) if x['to'] and x['to']['kind'] == 'tree'}
         made = trees.pulse(at_trees)
         for m in made:

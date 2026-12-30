@@ -418,6 +418,21 @@ def sessions(path):
     return sorted(top, key=lambda x: x[2], reverse=True)
 
 
+hits = [None, {}]
+
+
+def worked(sid):
+    """The worktrees one agent worked in, most steps first: [path]."""
+    try:
+        m = os.stat(SEEN).st_mtime_ns
+        if hits[0] != m:
+            hits[:] = [m, json.load(open(SEEN))['hits']]
+    except (OSError, ValueError, KeyError):
+        pass
+    n = {short(p): h[sid][0] for p, h in hits[1].items() if sid in h}
+    return sorted((p for p in n if n[p] >= 3), key=lambda p: -n[p])
+
+
 def kept():
     out = []
     for d in sorted(glob.glob(KEPT + '/*/'), reverse=True):

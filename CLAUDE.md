@@ -34,7 +34,7 @@ Run all tests before committing. When a change is visual, take screenshots and l
   `trees-titles.json`), again only when the branch changes or its commit count doubles. The branch name shows until then.
 - A real new commit makes its agent fetch a crate and load it: on the worktree's ship, or on the cargo ship for a main folder.
   `trees.pulse` finds commits from the size of each worktree's `logs/HEAD`, one stat each per poll. `made_by` names the agent; with no
-  match after six seconds the crate travels alone. The slow scan (disk size, what uses a folder) still runs at most every ten minutes.
+  match after six seconds the tug parked at the workshop carries it. The slow scan (disk size, what uses a folder) still runs at most every ten minutes.
 
 ## Visits
 
@@ -47,6 +47,8 @@ keep it that way, with no extra file reads and no model calls. If nothing is nam
 
 - The look is IXION, Factorio and EVE Online. Believable scale, never cartoonish. One station per planet, with warps between them.
 - Everything visible stands for something real, such as a container for a backtest or a cargo ship for a code push. No decoration.
+- Nothing cheats: objects keep their real size (never grow to stay visible), and do not pop in, vanish or swap places in view.
+  A crate is one size everywhere, is set down in the exact slot it stays in, and something always carries it.
 - Stations are business projects, not repos. ict-scanner, ict-strategies and backtest-engine are one. hl-frontend is a
   personal tool and is not in the game; only the market-watching agents started there are.
 - Its main job is to show what is idle or unfinished and make it easy to act on.

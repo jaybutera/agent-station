@@ -35,6 +35,29 @@ with sync_playwright() as p:
         g.click('#cl')
         wait(2500)
         assert dist() == far, 'closing it zooms back out'
+    who = g.evaluate("mine().find(a=>look4(a)&&(a.trees||[]).some(p=>treePos(p)))?.id")
+    if who:
+        g.evaluate('i=>choose(i)', who)
+        wait(1500)
+        shot('agent-worktree')
+        g.click('#wt button')
+        wait(2500)
+        assert g.is_visible('#ship') and not g.is_visible('#term'), 'the worktree panel replaces the agent panel'
+        assert g.evaluate('(p=>p&&Math.hypot(view.x-p.x,view.z-p.z)<9)(treePos(ship.path))'), 'and the camera is at its ship'
+        shot('its-worktree')
+        g.keyboard.press('Escape')
+        wait(2500)
+        assert dist() == far, 'closing that zooms back out'
+    if g.evaluate("kind=='research'&&parked().length>0"):       # a pretend commit, in this page only: one size all the way, set down in its slot
+        g.evaluate('''()=>{const t=parked()[0];pend.set(t.path,1);const h={key:t.path,s:'test',by:null,d:null,step:0,up:0,t:0};hauls.push(h);window.seen=[];
+          const f=()=>{if(!hauls.includes(h))return;if(h.g)seen.push([h.g.scale.x,h.g.scale.y,h.g.scale.z,h.step,dest(h)?.distanceTo(h.g.position)]);requestAnimationFrame(f)};f()}''')
+        for _ in range(50):
+            wait(300)
+            if not g.evaluate('hauls.length'):
+                break
+        got = g.evaluate('seen')
+        assert not g.evaluate('hauls.length') and got[-1][3] == 1 and got[-1][4] < .1, ('the crate reaches its place', got[-1:])
+        assert all(e[:3] == [1, 1, 1] for e in got), 'and never changes size'
     for button, panel in (('#ops', '#board'), ('#bw', '#yard'), ('#bm', '#map')):
         g.click(button)
         wait(700)

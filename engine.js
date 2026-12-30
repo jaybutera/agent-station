@@ -78,14 +78,15 @@ function crate(k,c,w,h,d,x,y,z,n=0,ry=0,rx=0){const m=crateMat(c),e=Math.min(w,h
 
 /* ---------- block geometry ---------- */
 function shape(t,c){
- const b=new Kit,r=new Kit,h=tint(c),spin=[];
+ const b=new Kit,h=tint(c),spin=[];
  b.box(M.dark,12,.9,12,0,0,0).box(M.hull,11.2,.25,11.2,0,.5,0).box(M.mid,8,1.2,8,0,-1,0).box(M.dark,5,1,5,0,-2,0);
  for(const s of[-1,1])b.box(h.g,11.6,.1,.1,0,.3,s*6.02).box(h.p,1.6,.06,.9,s*4.6,.65,5).box(M.mid,.5,2.6,.5,s*5,-1.6,4.6).box(M.mid,.5,2.6,.5,s*5,-1.6,-4.6);
  for(let i=0;i<9;i++)b.box(i%3?M.mid:M.dark,.4+R(),.3+R()*.6,.4+R(),-5+R()*10,.8,-5.1+R()*.6);
  if(t=='shop'){b.box(M.wall,8.6,3,.35,0,2.1,-4).box(M.wall,.35,3,7,-4.3,2.1,-.6).box(M.wall,.35,3,7,4.3,2.1,-.6).box(M.wall,8.6,1,.35,0,1.1,2.9).box(M.win,8,.22,.12,0,1.9,2.9).box(M.pit,8.2,.1,6.6,0,.68,-.6);
   for(const x of[-2.7,0,2.7])b.box(M.mid,1.9,.9,1,x,1.1,-2.6).box(h.g,1.5,.9,.08,x,2.1,-3).box(M.dark,.9,.5,.8,x,1,.9);
   b.cyl(M.mid,1,.7,0,1.05,-.6).cyl(h.g,.8,.05,0,1.45,-.6);
-  for(let i=0;i<3;i++)r.box(M.hull,8.9,.3,2.6,0,4.15,-3.1+i*2.4,0,-.28).box(M.win,8,.5,.1,0,4,-1.95+i*2.4);r.box(M.mid,2,1.3,1.4,2.6,4.9,-2.4).cyl(M.dark,.35,2.6,-3.2,5,-3)}
+  /* the hatch where finished crates come up */
+  b.box(M.pit,.8,.03,.8,0,.63,4.5);for(const s of[-1,1])b.box(h.g,.94,.05,.07,0,.64,4.5+s*.46).box(h.g,.07,.05,.94,s*.46,.64,4.5)}
  if(t=='core'){b.box(M.pit,9,.1,9,0,.68,0);for(const x of[-2.3,2.3])for(const z of[-2.3,2.3]){b.cyl(M.dark,1.75,1.2,x,1.2,z);for(let i=0;i<4;i++)b.cyl(M.mid,1.45,.45,x,2.2+i*1.15,z).cyl(h.g,1.25,.5,x,2.75+i*1.15,z);b.cyl(M.hull,1.75,1.2,x,7.3,z,1.2).cyl(M.dark,.5,1,x,8.3,z)}
   b.cyl(M.mid,.6,7,0,4,0);for(const s of[-1,1])for(let i=0;i<5;i++)b.box(M.wall,.16,5,1.5,s*4.9,3.2,-4+i*2)}
  if(t=='gate'){b.add(M.hull,new T.TorusGeometry(4,.75,12,44),0,4.1,-.4,0,Math.PI/2).add(h.g,new T.TorusGeometry(3.3,.1,8,44),0,4.1,-.4,0,Math.PI/2);
@@ -97,7 +98,7 @@ function shape(t,c){
   if(t=='dock')b.box(M.mid,.5,7,.5,-4.9,5,-4.2).box(M.sig,.3,.3,.3,-4.9,8.7,-4.2).box(M.mid,5.4,.4,.4,-2.6,8.2,-4.2).box(M.dark,.12,2.6,.12,-.6,6.8,-4.2);
   else for(let i=0;i<4;i++)b.box(M.mid,9.6,.35,.35,0,6.6,-3.6+i*2).box(M.sig,.25,.2,.25,0,6.9,-3.6+i*2)}
  if(t=='depot'){for(const x of[-3.4,0,3.4])for(const z of[-3,0])for(let y=0;y<2+((x+z)%2?1:0);y++)b.box(R()<.35?h.p:R()<.5?M.hull:M.mid,2.9,1.3,2.4,x,1.35+y*1.4,z);for(const s of[-1,1])b.box(M.dark,.3,5.6,.3,s*5.2,3.3,-4.4).box(M.dark,.3,5.6,.3,s*5.2,3.3,1.6);b.box(M.mid,10.8,.4,.4,0,6,-4.4).box(M.mid,10.8,.4,.4,0,6,1.6)}
- const g=b.out(),roof=r.out();g.add(roof,...spin);return{g,roof,scan:spin[0]}}
+ const g=b.out();if(spin.length)g.add(...spin);return{g,scan:spin[0]}}
 
 const droneGeo=(c,lead)=>{const k=new Kit,h=tint(c),s=lead?1.5:1;k.box(M.hull,.7*s,.42*s,1.1*s,0,0,0).box(M.dark,.5*s,.3*s,.4*s,0,.05,.65*s).box(h.g,.4*s,.1*s,.06,0,.08*s,.88*s).box(h.p,.72*s,.1*s,.3*s,0,.2*s,-.2);
  for(const x of[-1,1])for(const z of[-1,1])k.cyl(M.mid,.17*s,.3*s,x*.52*s,0,z*.42*s,.17*s,10).cyl(M.win,.1*s,.05,x*.52*s,-.18*s,z*.42*s,.1*s,8);
