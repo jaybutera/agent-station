@@ -203,13 +203,14 @@ def leftovers(repo, path, st, exact=False):
     return own, copy
 
 
-def look(repo, w, used):
+def look(repo, w, used, old=None):
+    """Everything about one worktree. With old, its last entry, the slow parts (size, ignored files, what uses it) are taken from there."""
     path, (bname, bases) = w['path'], base(repo)
     st = status(path)
     mine = [(c, r) for c, r in st if c != '!!']
     gone = [r for c, r in mine if c.strip() == 'D']        # a deleted file is still in git, so nothing would be lost
     edits = [{'c': 'new' if c == '??' else 'changed', 'f': r} for c, r in mine if c.strip() != 'D']
-    own, _ = ([], []) if w['main'] else leftovers(repo, path, st)
+    own, _ = ([], []) if w['main'] or old else leftovers(repo, path, st)
     size = lambda r: os.lstat(os.path.join(path, r)).st_size
     g = git(path, 'rev-parse', '--path-format=absolute', '--git-dir').strip()
     times = [int(git(path, 'log', '-1', '--format=%ct').strip() or 0)]
@@ -218,11 +219,20 @@ def look(repo, w, used):
             times.append(os.path.getmtime(f))
         except OSError:
             pass
-    du = run('du', '-sk', path).stdout.split()
-    return {'path': short(path), 'repo': os.path.basename(repo), 'root': short(repo), 'name': os.path.basename(path), 'branch': w['branch'], 'main': w['main'], 'base': bname,
+    du = [old['kb']] if old else run('du', '-sk', path).stdout.split()
+    new = {'path': short(path), 'repo': os.path.basename(repo), 'root': short(repo), 'name': os.path.basename(path), 'branch': w['branch'], 'main': w['main'], 'base': bname,
             'kb': int(du[0]) if du else 0, 'edits': edits[:60], 'nedits': len(edits), 'gone': len(gone), 'commits': (c := unmerged(path, bases) if w['branch'] != bname or not w['main'] else [])[:60],
             'ncommits': len(c), 'nlocal': sum(x['local'] for x in c), 'own': own[:40], 'nown': len(own), 'ownkb': sum(map(size, own)) // 1024,
-            'holds': [] if w['main'] else holds(used.get(path, {}), w), 'at': max(times), 'token': token(path, st)}
+            'holds': [] if w['main'] else holds(used.get(path, {}), w), 'at': max(times), 'token': token(path, st), 'git': g}
+    if old:
+        new.update({k: old[k] for k in ('own', 'nown', 'ownkb', 'holds', 'agent', 'agentAt')})
+        new['state'] = state_of(new)
+    return new
+
+
+def state_of(t):
+    # work first: a folder in use can still hold work that never reached master
+    return 'main' if t['main'] else 'work' if t['nedits'] or t['ncommits'] else 'use' if t['holds'] else 'new' if time.time() - max(t['at'], t['agentAt']) < DAY else 'done'
 
 
 # ---- which agent worked in a folder: read from the tool calls and folders in the transcripts
@@ -293,15 +303,14 @@ def scan():
             return look(x[0], x[1], used)
         except Exception as e:                           # one broken folder must not hide the rest, and cannot be closed
             return {'path': short(x[1]['path']), 'repo': os.path.basename(x[0]), 'root': short(x[0]), 'name': os.path.basename(x[1]['path']), 'branch': x[1]['branch'], 'main': x[1]['main'], 'base': 'master', 'kb': 0,
-                    'edits': [], 'nedits': 0, 'gone': 0, 'commits': [], 'ncommits': 0, 'nlocal': 0, 'own': [], 'nown': 0, 'ownkb': 0, 'holds': ['Could not be read: ' + str(e)[:120]], 'at': 0, 'token': ''}
+                    'edits': [], 'nedits': 0, 'gone': 0, 'commits': [], 'ncommits': 0, 'nlocal': 0, 'own': [], 'nown': 0, 'ownkb': 0, 'holds': ['Could not be read: ' + str(e)[:120]], 'at': 0, 'token': '', 'git': ''}
     with ThreadPoolExecutor(6) as ex:
         out = list(ex.map(one, todo))
     last = who([w['path'] for _, w in todo])
     for t in out:
         a = last.get(HOME + t['path'][1:] if t['path'][0] == '~' else t['path'])
         t['agent'], t['agentAt'] = (a[0], a[1]) if a else (None, 0)
-        # work first: a folder in use can still hold work that never reached master
-        t['state'] = 'main' if t['main'] else 'work' if t['nedits'] or t['ncommits'] else 'use' if t['holds'] else 'new' if time.time() - max(t['at'], t['agentAt']) < DAY else 'done'
+        t['state'] = state_of(t)
     return out
 
 
@@ -320,6 +329,56 @@ def refresh(wait=False, older=600):
             return
         found['busy'] = True
     go() if wait else threading.Thread(target=go, daemon=True).start()
+
+
+# ---- what changes between scans: new commits, and the worktrees agents are in right now
+marks, again, commits = {}, {}, []           # size of each HEAD log; when a worktree was last read again; commits just made
+
+
+def reread(paths):
+    """Read these worktrees again without the slow parts, and put them in the list."""
+    for p in paths:
+        old = next((t for t in found['trees'] if t['path'] == p), None)
+        if not old or not old['token']:
+            continue
+        full = HOME + p[1:] if p[0] == '~' else p
+        root = HOME + old['root'][1:] if old['root'][0] == '~' else old['root']
+        try:
+            w = next(w for w in listed(root) if w['path'] == full)
+            new = look(root, w, {}, old)
+        except (StopIteration, OSError, RuntimeError):
+            continue                         # closed or half gone: the next scan settles it
+        found['trees'] = [new if t is old else t for t in found['trees']]
+
+
+def pulse(active=()):
+    """Cheap enough for every poll: one stat for each worktree. Returns the commits made in the last minute, newest last."""
+    now = time.time()
+    todo = {p for p in active if now - again.get(p, 0) > 20}
+    for t in found['trees']:
+        log = t.get('git') and t['git'] + '/logs/HEAD'
+        try:
+            size = os.path.getsize(log) if log else 0
+        except OSError:
+            continue
+        was, marks[t['path']] = marks.get(t['path']), size
+        if was is None or size <= was:
+            continue
+        with open(log, 'rb') as h:
+            h.seek(was)
+            for l in h.read(200_000).decode('utf-8', 'replace').splitlines():
+                m = re.match(r'[0-9a-f]{40} ([0-9a-f]{40}) .* (\d{10}) \S+\t(?:commit|commit \(initial\)|cherry-pick): (.*)', l)
+                if m and now - int(m[2]) < 60:
+                    commits.append({'id': m[1], 'at': int(m[2]), 's': m[3][:120], 'path': t['path'], 'main': t['main'], 'repo': t['repo']})
+        todo.add(t['path'])
+    commits[:] = [c for c in commits if now - c['at'] < 60]
+    added = {r: os.path.getmtime(d) for r in {t['root'] for t in found['trees']} if os.path.isdir(d := (HOME + r[1:] if r[0] == '~' else r) + '/.git/worktrees')}
+    if any(m > found['at'] for m in added.values()) and now - found['at'] > 30:
+        refresh(older=0)                     # a worktree was opened or closed somewhere else
+    if todo:
+        again.update({p: now for p in todo})
+        threading.Thread(target=reread, args=(todo,), daemon=True).start()
+    return list(commits)
 
 
 def story(t):

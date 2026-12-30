@@ -9,6 +9,7 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_trees.py        # closes worktrees in a throwaway home folder, checks no work is lost
     python3 -B test_aim.py          # which object a tool call is about
     python3 -B test_panes.py        # which session a herdr pane holds
+    python3 -B test_commits.py      # new commits are noticed, counted and credited to the right agent
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
 
 Started by hand; there is no service. Restart it after changing a `.py` file. HTML and JS are read fresh on each load.
@@ -24,6 +25,16 @@ Run all tests before committing. When a change is visual, take screenshots and l
 - `lib/`: three.js r147, vendored. `mockup/`: the first fake-data prototype, not served.
 - Not in git: `state.json` (agents moved or set aside), `trees-seen.json` and `trees-about.json` (caches),
   `kept/` (files saved from closed worktrees, which may be the only copy: never delete it).
+
+## Worktree ships and commits
+
+- A box on a ship is one commit that is not in master: orange exists only on this Mac, the station's colour is on GitHub too.
+  Loose red pieces in front and a red beacon are uncommitted files. A lit window means something uses the worktree. Length is disk size.
+- Labels lead with a title of a few words on what the work is about. Haiku writes them twelve at a time (`name_trees`, kept in
+  `trees-titles.json`), again only when the branch changes or its commit count doubles. The branch name shows until then.
+- A real new commit makes its agent fetch a crate and load it: on the worktree's ship, or on the cargo ship for a main folder.
+  `trees.pulse` finds commits from the size of each worktree's `logs/HEAD`, one stat each per poll. `made_by` names the agent; with no
+  match the crate travels alone. The slow scan (disk size, what uses a folder) still runs at most every ten minutes.
 
 ## Visits
 

@@ -7,4 +7,5 @@ __pycache__/
 state.json
 trees-seen.json
 trees-about.json
+trees-titles.json
 kept/
