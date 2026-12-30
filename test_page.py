@@ -58,6 +58,13 @@ with sync_playwright() as p:
         got = g.evaluate('seen')
         assert not g.evaluate('hauls.length') and got[-1][3] == 1 and got[-1][4] < .1, ('the crate reaches its place', got[-1:])
         assert all(e[:3] == [1, 1, 1] for e in got), 'and never changes size'
+    n = g.evaluate("[...drones.values()].filter(d=>d.key=='done'&&!d.at&&!d.haul).length")
+    for _ in range(20):
+        if g.evaluate("sig.volt.split(':')[1].split(',').filter(Boolean).length") == n:
+            break
+        wait(500)
+    else:
+        raise AssertionError('every finished agent is plugged in: %s, %s' % (n, g.evaluate('sig.volt')))
     for button, panel in (('#ops', '#board'), ('#bw', '#yard'), ('#bm', '#map')):
         g.click(button)
         wait(700)

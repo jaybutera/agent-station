@@ -48,6 +48,10 @@ Run all tests before committing. When a change is visual, take screenshots and l
   All of it applies up to 860px wide (`wide()` and one `@media` block). Anything new needs a row or button at least 44px high.
 - `remote` in `live.js` is true on the phone: it polls less often, and the server compresses its replies, to spare mobile data.
 
+## Finished dock
+
+A charging station. A pad, post and arm light up only when an agent is plugged in there, and the power bank lights one band for each, up to 24.
+
 ## Worktree ships and commits
 
 - A box on a ship is one commit that is not in master: orange exists only on this Mac, the station's colour is on GitHub too.
