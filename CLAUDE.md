@@ -34,7 +34,7 @@ Run all tests before committing. When a change is visual, take screenshots and l
   `trees-titles.json`), again only when the branch changes or its commit count doubles. The branch name shows until then.
 - A real new commit makes its agent fetch a crate and load it: on the worktree's ship, or on the cargo ship for a main folder.
   `trees.pulse` finds commits from the size of each worktree's `logs/HEAD`, one stat each per poll. `made_by` names the agent; with no
-  match the crate travels alone. The slow scan (disk size, what uses a folder) still runs at most every ten minutes.
+  match after six seconds the crate travels alone. The slow scan (disk size, what uses a folder) still runs at most every ten minutes.
 
 ## Visits
 

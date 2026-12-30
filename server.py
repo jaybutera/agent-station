@@ -782,10 +782,13 @@ def state():
         at_trees = {x['to']['id'] for a in out for x in (a, *a['subs']) if x['to'] and x['to']['kind'] == 'tree'}
         made = trees.pulse(at_trees)
         for m in made:
-            if 'by' not in m:                        # looked up once, while the agent's last commands are still at hand
-                m['by'] = made_by(m, ran)
-                hold[0] = slow[0] = 0
-        cache[:] = [time.time(), {'agents': out, 'folders': folders(c), 'projects': c['projects'], 'facts': {**facts(now), 'trees': hangar()}, 'work': spent, 'commits': [dict(m) for m in made], 'error': err, 'now': now}]
+            if 'seen' not in m:
+                m['seen'], hold[0], slow[0] = now, 0, 0
+            if 'by' not in m:                        # the agent's log may get the command a moment after the commit is made
+                who = made_by(m, ran)
+                if who or now - m['seen'] > 6:
+                    m['by'] = who
+        cache[:] = [time.time(), {'agents': out, 'folders': folders(c), 'projects': c['projects'], 'facts': {**facts(now), 'trees': hangar()}, 'work': spent, 'commits': [dict(m) for m in made if 'by' in m], 'error': err, 'now': now}]
         return cache[1]
 
 
