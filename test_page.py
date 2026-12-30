@@ -71,9 +71,6 @@ with sync_playwright() as p:
         wait(3500)
         assert g.evaluate('here') == other, 'warp'
         shot('warp')
-    g.set_viewport_size({'width': 400, 'height': 800})
-    wait(300)
-    assert g.evaluate('document.documentElement.scrollWidth') <= 400, 'no sideways scroll on a phone'
     b.close()
 assert not bad, bad
 print('all passed')

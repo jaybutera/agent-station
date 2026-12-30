@@ -1,5 +1,6 @@
 /* The live station. Everything on screen comes from /state and /log; if it has no real source, it is not drawn. */
-const get=async u=>{const r=await fetch(u),j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j};
+const remote=!/^(127\.0\.0\.1|localhost)$/.test(location.hostname); /* on the phone, over Tailscale: ask less often, for mobile data */
+const get=async(u,o)=>{const r=await fetch(u,o),j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j};
 const post=async(u,d)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Station':'1'},body:JSON.stringify(d)}),j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j};
 const mem=(k,d)=>{try{return JSON.parse(localStorage.getItem('station-'+k))??d}catch{return d}},keep=(k,v)=>{try{localStorage.setItem('station-'+k,JSON.stringify(v))}catch{}};
 const ago=t=>{const m=(Date.now()/1000-t)/60;return m<1?'now':m<60?(m|0)+'m':m<1440?(m/60|0)+'h':(m/1440|0)+'d'},cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
@@ -112,7 +113,7 @@ function sync(){if(!st.projects.length)return;
  for(const[id,d]of drones)if(!live.has(id)){untag(d.tag);if(d.ray){wipe(d.ray);wipe(d.tip)}const a=id.split('/')[0];/* only an agent that really ended in herdr burns; one that is merely hidden or renamed does not */
   if(d.pane&&!st.error&&!st.agents.some(x=>x.id==a||x.pane==d.pane))deorbit(d);else wipe(d.g);if(follow==d)follow=null;drones.delete(id)}
  for(const[id,x]of live){let d=drones.get(id);if(!d){d={id,seed:R()*9,pos:V(R()*6-3,12,R()*6-3)};d.g=droneGeo(color,!x.s);if(x.s)d.g.scale.setScalar(.8);d.g.add(hit(3,3,3,{drone:d}));world.add(d.g);d.beam=new T.Mesh(new T.CylinderGeometry(.05,.05,3,6),tint(color).g);d.beam.position.y=2.6;d.g.add(d.beam);
-   d.tag=tag('ag',()=>{const s=sel&&key(sel)==d.id;return s||d.at||d.haul||d.hold&&view.d<230||view.d<58||(d.busy&&view.d<160)?{p:d.g.position.clone().add(V(0,d.busy||d.hold?4.4:1.6,0)),up:d.busy||!!d.hold,h:esc(cut(d.name,s?60:28))+(d.haul?`<small>loading commit: ${esc(cut(d.haul.s,44))}</small>`:d.hold?`<small>waiting for: ${esc(cut(d.hold,38))}</small>`:d.at?`<small>${VERB[d.at.how]} ${esc(cut(d.at.name,40))}</small>`:'')}:null});drones.set(id,d);if(first)d.snap=true}
+   d.tag=tag('ag',()=>{const s=sel&&key(sel)==d.id;if(!s&&!wide()&&view.d>110)return null;/* the list names them */return s||d.at||d.haul||d.hold&&view.d<230||view.d<58||(d.busy&&view.d<160)?{p:d.g.position.clone().add(V(0,d.busy||d.hold?4.4:1.6,0)),up:d.busy||!!d.hold,h:esc(cut(d.name,s?60:28))+(d.haul?`<small>loading commit: ${esc(cut(d.haul.s,44))}</small>`:d.hold?`<small>waiting for: ${esc(cut(d.hold,38))}</small>`:d.at?`<small>${VERB[d.at.how]} ${esc(cut(d.at.name,40))}</small>`:'')}:null});drones.set(id,d);if(first)d.snap=true}
   d.want=x.to||null;d.key=x.key;d.name=x.name;d.pane=x.a.pane;d.busy=busy(x.a);d.hold=!x.s&&holds(x.a)?holdFor(x.a):'';d.beam.visible=d.busy}
  const n={};for(const d of drones.values())d.n=n[d.key]=(n[d.key]??-1)+1;
  newCommits();refresh();const g=st.agents.filter(a=>a.project),w=waiting();$('s1').innerHTML=`<b>${g.filter(busy).length}</b> working${g.filter(holds).length?`, <b>${g.filter(holds).length}</b> waiting for a task`:''}`;$('ops').innerHTML=`Operations${w.length?` <b>${w.length} idle</b>`:''}`;$('where').textContent=here;$('err').textContent=st.error||'';
@@ -182,13 +183,30 @@ const look=id=>{if(jump)return;const d=drones.get(id)||drones.get(id.split('/')[
 
 /* ---------- left: who is at this station ---------- */
 let rowsHtml='';const byAge=(a,b)=>b.at-a.at;
-const row=(id,cls,dot,name,r)=>`<button class="a ${cls} ${sel&&key(sel)==id?'on':''}" data-id="${esc(id)}"><i class="dot" style="background:${dot}"></i><span>${esc(name)}</span><small>${r}</small></button>`,LIVE='#8dffb0',HOLD='#58c8ff';
-function rows(){const q=$('q').value.trim().toLowerCase();let h='';
- if(q){const l=st.agents.filter(a=>(a.title+' '+(a.project||'')+' '+a.repo).toLowerCase().includes(q)).sort(byAge);h=l.map(a=>row(a.id,'',busy(a)?LIVE:holds(a)?HOLD:IDLE[a.stop],a.title,a.project?ago(a.at):'not in game')).join('')||'<p>No agent matches that.</p>'}
- else{const l=mine(),v=l.filter(look4).sort(byAge),sec=(t,as)=>as.length?`<h3>${t}<b>${as.length}</b></h3>`+as.map(a=>row(a.id,'',busy(a)?LIVE:holds(a)?HOLD:IDLE[a.stop],a.title,busy(a)?'':holds(a)?(a.waits[0].until?'timer':a.waits[0].since?ago(a.waits[0].since):''):ago(a.at))+a.subs.filter(s=>s.live).map(s=>row(a.id+'/'+s.id,'sub',LIVE,s.title,'subagent')).join('')).join(''):'';
+const row=(id,cls,dot,name,r,why)=>`<button class="a ${cls} ${sel&&key(sel)==id?'on':''}" data-id="${esc(id)}"><i class="dot" style="background:${dot}"></i><span>${esc(name)}${why?`<em>${esc(cut(why,90))}</em>`:''}</span><small>${r}</small></button>`,LIVE='#8dffb0',HOLD='#58c8ff';
+/* on the phone each row also says what it is about, and the list can show ships instead of agents */
+const why=a=>wide()?'':busy(a)?a.doing||'thinking':holds(a)?'waiting for: '+holdFor(a):lastBit(a.line||'').replace(/^…/,'').split(/(?<=[.?!])\s+/).pop();
+let listing='agents',touching=false,walk=null;
+const shipSecs=q=>{const l=parked().filter(t=>!q||[t.title,t.branch,t.name].join(' ').toLowerCase().includes(q)),n=t=>t.local+t.edits;return[['Work that is not in master',l.filter(t=>t.state=='work').sort((a,b)=>n(b)-n(a)||b.n-a.n)],['Finished, can be closed',l.filter(t=>t.state=='done')],['Merged, still in use or touched today',l.filter(t=>t.state!='work'&&t.state!='done')]]};
+const shipRow=t=>`<button class="a" data-ship="${esc(t.path)}"><i class="dot" style="background:${t.edits?'#ff5d6c':t.state=='work'?'#ff8a3c':'#8f8a80'}"></i><span>${esc(t.title||t.branch||t.name)}<em>${holdsText(t)}</em></span><small>${gb(t.kb)}</small></button>`;
+function listHtml(kind){const q=$('q').value.trim().toLowerCase();let h='';
+ if(kind=='ships')return shipSecs(q).map(([t,l])=>l.length?`<h3>${t}<b>${l.length}</b></h3>`+l.map(shipRow).join(''):'').join('')||`<p>${q?'No ship matches that.':'No ships at this station.'}</p>`;
+ if(q){const l=st.agents.filter(a=>(a.title+' '+(a.project||'')+' '+a.repo).toLowerCase().includes(q)).sort(byAge);h=l.map(a=>row(a.id,'',busy(a)?LIVE:holds(a)?HOLD:IDLE[a.stop],a.title,a.project?ago(a.at):'not in game',why(a))).join('')||'<p>No agent matches that.</p>'}
+ else{const l=mine(),v=l.filter(look4).sort(byAge),sec=(t,as)=>as.length?`<h3>${t}<b>${as.length}</b></h3>`+as.map(a=>row(a.id,'',busy(a)?LIVE:holds(a)?HOLD:IDLE[a.stop],a.title,busy(a)?'':holds(a)?(a.waits[0].until?'timer':a.waits[0].since?ago(a.waits[0].since):''):ago(a.at),why(a))+a.subs.filter(s=>s.live).map(s=>row(a.id+'/'+s.id,'sub',LIVE,s.title,'subagent')).join('')).join(''):'';
   h=sec('Working',v.filter(busy))+sec('Waiting for its own task',v.filter(holds))+['ask','cut','done'].map(k=>sec({ask:'Waiting for your answer',cut:'Stopped before finishing',done:'Finished'}[k],v.filter(a=>!up(a)&&a.stop==k))).join('');
   const r=l.length-v.length;h+=`<p>${v.length?'':'No recent agents here. '}${r?r+' older or set aside. Search finds them.':''}</p>`}
- if(h!=rowsHtml)$('rows').innerHTML=rowsHtml=h}
+ return h}
+/* not while a finger is on it: a row that is replaced under the finger loses the tap */
+function rows(){if(touching)return;const h=listHtml(wide()?'agents':listing);if(h!=rowsHtml)$('rows').innerHTML=rowsHtml=h}
+$('rows').addEventListener('pointerdown',e=>{if(e.pointerType=='touch')touching=true});for(const n of['pointerup','pointercancel'])addEventListener(n,()=>touching&&setTimeout(()=>{touching=false;rows()},80));
+/* Previous and Next go through the list in the order it had when you started, so nothing is skipped when agents change places */
+function step(n){const k=ship?'ships':'agents',now=ship?ship.path:key(sel);if(walk?.k!=k||!walk.ids.includes(now)){const e=document.createElement('div'),q=$('q').value;if(k!=listing)$('q').value='';e.innerHTML=listHtml(k);$('q').value=q;walk={k,ids:[...e.querySelectorAll('.a')].map(b=>b.dataset.ship||b.dataset.id)}}
+ const l=walk.ids.filter(i=>i==now||(ship?parked().some(t=>t.path==i):st.agents.some(a=>a.id==i.split('/')[0]))),i=l.indexOf(now),to=l[i<0?0:(i+n+l.length)%l.length];if(!to||to==now)return;ship?openShip(to):choose(to)}
+function kindOf(k){listing=k;for(const b of $('kinds').querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',b.dataset.kind==k);$('win').hidden=k=='ships';$('q').value='';$('q').placeholder=k=='ships'?'Search ships':'Search all agents';rows();$('rows').scrollTop=0}
+const bare=on=>{document.body.classList.toggle('bare',on);$('bl').textContent=on?'Show list':'Hide list'};
+/* closes whatever is on top, one thing at a time */
+const over=()=>['new','cargo','shut','board','yard','map','term','ship'].filter(i=>!$(i).hidden);
+function closeTop(){const o=over()[0];if(o=='new'||o=='cargo')sheet(o,false);else if(o=='shut'){if(!$('hg').disabled||$('hg').hidden)sheet(o,false)}else if(o=='board'||o=='yard'||o=='map'){board(false);yard(false);map(false)}else if(o){closeTerm();shutShip();leave()}}
 
 /* ---------- operations: what is idle everywhere, and what could be put back to work ---------- */
 let boardHtml='';const hm=m=>m<60?m+'m':(m/60|0)+'h '+m%60+'m';
@@ -209,7 +227,7 @@ function drawMap(){const P=st.projects,n=P.length,h=P.map((p,i)=>{const a=st.age
 const key=s=>s.id+(s.sub?'/'+s.sub:''),agent=()=>sel&&st.agents.find(a=>a.id==sel.id),drafts={};
 function choose(id,far){const[a,sub]=id.split('/');if(!st.agents.some(x=>x.id==a))return;if(sel)drafts[key(sel)]=$('msg').value;
  const x=st.agents.find(x=>x.id==a);mark();sel={id:a,sub,pane:x.pane,from:0,to:null,};pinned.add(a);board(false);map(false);yard(false);if(x.project&&x.project!=here){if(!far)warp(x.project)}
- shutShip();$('term').hidden=false;$('list').classList.remove('open');$('log').innerHTML='<p>Loading the log</p>';$('msg').value=drafts[id]||'';grow();sync();look(id)
+ shutShip();$('term').hidden=false;$('log').innerHTML='<p>Loading the log</p>';$('msg').value=drafts[id]||'';grow();sync();look(id)
  load(sel);if(wide())$('msg').focus({preventScroll:true})}
 function head(){const a=agent();if(!a)return;const s=sel.sub&&a.subs.find(s=>s.id==sel.sub);
  $('tt').textContent=s?s.title:a.title;const w=a.status=='working';
@@ -253,7 +271,11 @@ $('hd').onclick=()=>post('/focus',{id:sel.id}).catch(e=>{sel.err=true;$('to').hi
 $('subs').onchange=e=>choose(sel.id+(e.target.value?'/'+e.target.value:''));
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(b.id=='more')more();if(d.id)choose(d.id);if(d.cargo)openCargo();if(d.yard)yard(true);if(d.shut)askShut(d.shut);if(d.reread)loadYard(1);if(d.here)openNew(d.here);if(d.retire)retire();if(d.ship)openShip(d.ship);if(d.off)askOff(d.off);if(d.aside)act('/aside',{id:d.aside,on:true});if(d.warp){if(d.warp==here)map(false);else{if(sel)$('cl').click();warp(d.warp)}}});
-$('q').oninput=rows;$('win').value=mem('win','7');$('win').onchange=()=>{keep('win',$('win').value);sync()};$('bl').onclick=()=>$('list').classList.toggle('open');
+$('q').oninput=rows;$('win').value=mem('win','7');$('win').onchange=()=>{keep('win',$('win').value);sync()};$('bl').onclick=()=>{const list=!document.body.classList.contains('bare');if(sel||ship)closeTop();else bare(list)};$('mo').onclick=()=>$('mo').setAttribute('aria-expanded',$('head').classList.toggle('more'));
+/* the phone's own back button closes what is open instead of leaving the page */
+document.addEventListener('click',e=>{const d=e.target.closest('button')?.dataset||{};if(d.kind)kindOf(d.kind);if(d.fresh)openNew();if(d.step)step(+d.step);if(d.back)closeTop();
+ setTimeout(()=>{if(wide())return;const o=over().length>0,s=!!history.state?.open;if(o&&!s)history.pushState({open:1},'');if(!o&&s)history.back()})});
+addEventListener('popstate',()=>{if(!wide()&&!history.state?.open&&over().length){closeTop();if(over().length)history.pushState({open:1},'')}});
 /* ---------- starting an agent ---------- */
 const sheet=(id,on)=>{$(id).hidden=!on};
 function openNew(dir,text){sheet('cargo',false);board(false);map(false);yard(false);const p=st.projects.find(p=>p.name==here),f=[...new Set([...(p.dirs||[]),...st.folders])];$('nt').textContent='New agent at '+here;$('nd').innerHTML=f.map(d=>`<option>${esc(d)}</option>`).join('');$('nd').value=mem('dir-'+here,f[0]);if(!$('nd').value)$('nd').value=f[0];
@@ -286,8 +308,8 @@ function drawYard(){if($('yard').hidden)return;if(!yd||!yd.at){$('yard').innerHT
  if(h!=yardHtml){const y=$('yard'),s=y.scrollTop,o=new Set([...y.querySelectorAll('details[open]')].map(e=>e.dataset.k));y.innerHTML=yardHtml=h;for(const e of y.querySelectorAll('details'))e.open=o.has(e.dataset.k);y.scrollTop=s}}
 /* one worktree: what it was for, where it stands, and what to do with it */
 let hover=null;const treePos=p=>sig.docked?.get(p)?.clone()||null;
-async function openShip(p){mark();closeTerm();yard(false);board(false);map(false);const me=ship={path:p};$('ship').hidden=false;$('vt').textContent=p.split('/').pop();$('vb').innerHTML='<p>Reading its history</p>';$('vd').innerHTML='';const q=treePos(p);if(q){follow=null;focus(q,46)}
- try{const t=await get('/tree?path='+encodeURIComponent(p));if(ship!=me)return;me.t=t;if(!yd)loadYard();drawShip();if(!t.sum){me.wait=true;drawShip();try{t.sum=(await post('/about-tree',{path:p})).s}catch(e){t.nosum=e.message}me.wait=false;if(ship==me)drawShip()}}catch(e){if(ship==me)$('vb').innerHTML=`<p class="bad">${esc(e.message)}</p>`}}
+async function openShip(p){mark();closeTerm();yard(false);board(false);map(false);const me=ship={path:p};$('ship').hidden=false;$('vt').textContent=p.split('/').pop();$('vb').innerHTML='<p>Reading its history</p>';$('vd').innerHTML='';const q=treePos(p);if(q){follow=null;focus(q,46);if(!wide()){goal.y=4;goal.d=58}}
+ try{const t=await get('/tree?path='+encodeURIComponent(p));if(ship!=me)return;me.t=t;if(!yd)loadYard();drawShip();if(!t.sum){me.wait=true;drawShip();await new Promise(r=>setTimeout(r,900));if(ship!=me)return;/* no summary for ships you only step past */try{t.sum=(await post('/about-tree',{path:p})).s}catch(e){t.nosum=e.message}me.wait=false;if(ship==me)drawShip()}}catch(e){if(ship==me)$('vb').innerHTML=`<p class="bad">${esc(e.message)}</p>`}}
 const shutShip=()=>{ship=null;$('ship').hidden=true};
 function drawShip(){const t=ship.t,s=t.story,when=x=>ago(x)=='now'?'just now':ago(x)+' ago',li=(a,f)=>`<ul>${a.map(x=>`<li>${f(x)}</li>`).join('')}</ul>`,open=new Set([...$('vb').querySelectorAll('details[open]')].map(e=>e.dataset.k)),fold=(k,h,b)=>`<details data-k="${k}"><summary>${h}</summary>${b}</details>`;
  $('vt').textContent=t.title||t.branch||t.name;$('vs').textContent=`${t.branch||'No branch'}, ${t.repo}, ${t.path}, ${gb(t.kb)}`;
@@ -325,7 +347,7 @@ function askOff(id){const a=st.agents.find(a=>a.id==id);if(!a?.can)return;const 
    if(watching){closeTerm();setTimeout(leave,1300)}while(busyPoll)await new Promise(r=>setTimeout(r,50));await poll()}
   catch(e){$('he').className='bad';$('he').textContent=e.message;$('hg').hidden=true;$('hc').textContent='OK';poll()}}}
 let noteT;function note(title,cmd){clearTimeout(noteT);$('note').hidden=false;$('nb').textContent=cut(title,60)+' has been deorbited.';$('nc2').hidden=$('ncp').hidden=!cmd;$('nc2').textContent=cmd||'';$('ncp').textContent='Copy';noteT=setTimeout(()=>$('note').hidden=true,30000)}
-$('ncp').onclick=()=>navigator.clipboard.writeText($('nc2').textContent).then(()=>$('ncp').textContent='Copied',()=>getSelection().selectAllChildren($('nc2')));$('ncx').onclick=()=>$('note').hidden=true;
+$('ncp').onclick=()=>(navigator.clipboard?navigator.clipboard.writeText($('nc2').textContent):Promise.reject()).then(()=>$('ncp').textContent='Copied',()=>getSelection().selectAllChildren($('nc2')));$('ncx').onclick=()=>$('note').hidden=true;
 $('hc').onclick=()=>sheet('shut',false);$('bw').onclick=()=>yard($('yard').hidden);
 $('ops').onclick=()=>board($('board').hidden);$('bm').onclick=()=>map($('map').hidden);
 $('newp').onsubmit=async e=>{e.preventDefault();const v=$('pn').value.trim();if(!v)return;try{await post('/project',{name:v});$('pn').value='';$('pe').textContent='Built. Move agents there from the menu at the top of their log.';await poll()}catch(x){$('pe').textContent=x.message}};
@@ -337,23 +359,25 @@ const OVER=()=>({x:9,y:0,z:9,d:cam.aspect>1.5?212:cam.aspect>1?250:350,yaw:.26,p
 function overview(){follow=null;Object.assign(goal,OVER())}
 /* a panel zooms in on its object. Closing it returns to the view it was opened from, or to the whole station if that was close up too */
 function mark(){if(!sel&&!ship&&!jump)back={...goal,here}}
-function leave(){if(sel||ship||jump)return;follow=null;if(back&&back.here==here&&back.d>70){const{here:_,...v}=back;Object.assign(goal,v)}else overview();back=null}
+function leave(){if(sel||ship||jump)return;walk=null;follow=null;if(back&&back.here==here&&back.d>70){const{here:_,...v}=back;Object.assign(goal,v)}else overview();back=null}
 function aim(e){cam.updateMatrixWorld();ray.setFromCamera(new T.Vector2((e.clientX+cam.view.offsetX)/innerWidth*2-1,1-(e.clientY+cam.view.offsetY)/innerHeight*2),FLAT());
  return ray.intersectObjects(hits,false).map(x=>x.object.userData)}
-function pick(e){const h=aim(e),d=h.find(u=>u.drone);if(d)return choose(d.drone.id);const w=h.find(u=>u.tree);if(w)return openShip(w.tree.path);const m=h.find(u=>u.deck)?.deck;if(m){follow=null;focus(m.pos,40)}}
+/* a finger is wider than a drone, so a touch that hits nothing tries a little around it */
+function touchAim(e){let h=aim(e);const real=h=>h.some(u=>u.drone||u.tree);if(e.pointerType!='touch'||real(h))return h;for(const r of[10,20])for(let i=0;i<8;i++){const g=aim({clientX:e.clientX+r*Math.cos(i*Math.PI/4),clientY:e.clientY+r*Math.sin(i*Math.PI/4)});if(real(g))return g}return h}
+function pick(e){const h=touchAim(e),d=h.find(u=>u.drone);if(d)return choose(d.drone.id);const w=h.find(u=>u.tree);if(w)return openShip(w.tree.path);const m=h.find(u=>u.deck)?.deck;if(m){follow=null;focus(m.pos,40)}}
 /* name the ship under the pointer */
 let aiming=0;cv.addEventListener('pointermove',e=>{if(e.buttons||aiming||e.pointerType=='touch')return;aiming=requestAnimationFrame(()=>{aiming=0;const h=aim(e);hover=h.find(u=>u.tree)?.tree||null;cv.style.cursor=hover||h.some(u=>u.drone||u.deck)?'pointer':''})});cv.addEventListener('pointerleave',()=>hover=null);
 const flatCam=new T.PerspectiveCamera;function FLAT(){flatCam.copy(cam);flatCam.clearViewOffset();flatCam.updateProjectionMatrix();flatCam.updateMatrixWorld();return flatCam}
-$('bo').onclick=()=>{board(false);map(false);yard(false);overview()};
+$('bo').onclick=()=>{board(false);map(false);yard(false);if(!wide()){closeTerm();shutShip();back=null;walk=null;bare(false)}overview()};
 
 /* ---------- loop ---------- */
-let shift=0;const fit=()=>{const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.updateProjectionMatrix();rn.setSize(w,h,false);comp.setPixelRatio(rn.getPixelRatio());comp.setSize(w,h)};
+let shift=0,lift=0;const fit=()=>{const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.updateProjectionMatrix();rn.setSize(w,h,false);comp.setPixelRatio(rn.getPixelRatio());comp.setSize(w,h)};
 /* keep the scene centred in the space between the panels */
-function centre(dt){const r=$('term').offsetWidth||$('ship').offsetWidth,l=$('list').offsetWidth,wantX=wide()?(r-l)/2:0,wantY=!wide()&&r?innerHeight*.3:0;shift+=(wantX-shift)*Math.min(1,dt*5);cam.setViewOffset(innerWidth,innerHeight,shift,wantY,innerWidth,innerHeight)}
-let busyPoll=false;async function poll(){if(busyPoll||document.hidden)return;busyPoll=true;try{st=await get('/state');sync()}catch(e){$('err').textContent='Lost the station server. Start it again with server.py.'}busyPoll=false}
-fit();addEventListener('resize',()=>{fit();if(!$('map').hidden)drawMap()});overview();Object.assign(view,goal);if(!calm)view.d*=1.6;poll();setInterval(poll,1500);setInterval(()=>document.hidden||tailLog(),700);document.addEventListener('visibilitychange',poll);
+function centre(dt){const r=$('term').offsetWidth||$('ship').offsetWidth,l=$('list').offsetWidth,wantX=wide()?(r-l)/2:0,wantY=wide()?0:innerHeight*(r?.3:document.body.classList.contains('bare')?0:.25);lift+=(wantY-lift)*Math.min(1,dt*5);shift+=(wantX-shift)*Math.min(1,dt*5);cam.setViewOffset(innerWidth,innerHeight,shift,lift,innerWidth,innerHeight)}
+let busyPoll=false;async function poll(){if(busyPoll||document.hidden)return;busyPoll=true;try{st=await get('/state',{signal:AbortSignal.timeout(20000)});sync()}catch(e){$('err').textContent=remote?'Cannot reach your Mac. It is asleep or offline, or server.py is not running.':'Lost the station server. Start it again with server.py.'}busyPoll=false}
+fit();addEventListener('resize',()=>{fit();if(!$('map').hidden)drawMap()});overview();Object.assign(view,goal);if(!calm)view.d*=1.6;poll();setInterval(poll,remote?4000:1500);setInterval(()=>document.hidden||tailLog(),remote?2000:700);document.addEventListener('visibilitychange',poll);
 {let last=performance.now();const p=V(0,0,0);rn.setAnimationLoop(n=>{const dt=Math.min((n-last)/1000,.1),t=n/1000;last=n;haul(dt);flyDrones(dt,t);carry();burn(dt);ships(dt);centre(dt);moveCam(dt);cam.updateMatrixWorld();
  if(!calm){planet.rotation.y+=dt*.0012;pu.t.value+=dt*.002}spinSats(dt);streaks(dt);
  const set=[];/* labels of working agents move up until they do not cover another */
- for(const g of tags){const r=jump||view.d>420?null:g.fn();if(r){p.copy(r.p).project(cam);if(p.z<1&&Math.abs(p.x)<1.05&&Math.abs(p.y)<1.05){g.e.hidden=false;if(g.h!=r.h)g.e.innerHTML=g.h=r.h;const X=(p.x+1)/2*innerWidth;let Y=(1-p.y)/2*innerHeight;if(r.up){if(g.m!=r.h){g.m=r.h;g.w=g.e.offsetWidth;g.t=g.e.offsetHeight}for(let i=0;i<set.length;i++){const o=set[i];if(Math.abs(o[0]-X)<(o[2]+g.w)/2+4&&Y>o[1]-o[3]&&Y-g.t<o[1]){Y=o[1]-o[3]-1;i=-1}}set.push([X,Y,g.w,g.t])}g.e.style.transform=`translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`;continue}}g.e.hidden=true}
+ for(const g of tags){const r=jump||view.d>420?null:g.fn();if(r){p.copy(r.p).project(cam);if(p.z<1&&Math.abs(p.x)<1.05&&Math.abs(p.y)<1.05){g.e.hidden=false;if(g.h!=r.h)g.e.innerHTML=g.h=r.h;const X=(p.x+1)/2*innerWidth;let Y=(1-p.y)/2*innerHeight;if(r.up){if(g.m!=r.h){g.m=r.h;g.w=g.e.offsetWidth;g.t=g.e.offsetHeight}for(let i=0;i<set.length;i++){const o=set[i];if(Math.abs(o[0]-X)<(o[2]+g.w)/2+4&&Y>o[1]-o[3]&&Y-g.t<o[1]){Y=o[1]-o[3]-1;i=-1}}set.push([X,Y,g.w,g.t])}else if(!wide()){/* a small screen shows no label on top of another */if(g.m!=r.h){g.m=r.h;g.w=g.e.offsetWidth;g.t=g.e.offsetHeight}if(set.some(o=>Math.abs(o[0]-X)<(o[2]+g.w)/2+4&&Y>o[1]-o[3]&&Y-g.t<o[1])){g.e.hidden=true;continue}set.push([X,Y,g.w,g.t])}g.e.style.transform=`translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`;continue}}g.e.hidden=true}
  comp.render()})}

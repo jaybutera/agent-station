@@ -117,10 +117,11 @@ const pan=(dx,dy)=>{follow=null;const s=view.d*.62/innerHeight,c=Math.cos(view.y
 const pt=new Map;let moved=0,pinch=0;const ray=new T.Raycaster;
 cv.oncontextmenu=e=>e.preventDefault();
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size==1)moved=0;else moved=99;pinch=0};
+const slack=e=>e.pointerType=='touch'?14:6; /* a thumb is never quite still */
 cv.onpointermove=e=>{const o=pt.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];pt.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
  if(pt.size==2){const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/d);pinch=d;goal.yaw-=dx*.002;return}
- if(moved<5)return;if(e.buttons==2||e.shiftKey){goal.yaw-=dx*.005;goal.pit=Math.max(.2,Math.min(1.35,goal.pit+dy*.004))}else pan(dx,dy)};
-cv.onpointerup=e=>{pt.delete(e.pointerId);if(moved<6)pick(e)};cv.onpointercancel=e=>pt.delete(e.pointerId);
+ if(moved<slack(e)-1)return;if(e.buttons==2||e.shiftKey){goal.yaw-=dx*.005;goal.pit=Math.max(.2,Math.min(1.35,goal.pit+dy*.004))}else pan(dx,dy)};
+cv.onpointerup=e=>{pt.delete(e.pointerId);if(moved<slack(e))pick(e)};cv.onpointercancel=e=>pt.delete(e.pointerId);
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(Math.max(-60,Math.min(60,e.deltaY))*.0035))},{passive:false});
 addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();
  if(k=='escape')overview();if(k=='w'||k=='arrowup')pan(0,70);if(k=='s'||k=='arrowdown')pan(0,-70);if(k=='a'||k=='arrowleft')pan(70,0);if(k=='d'||k=='arrowright')pan(-70,0);if(k=='q')goal.yaw-=.25;if(k=='e')goal.yaw+=.25;if(k=='+'||k=='=')zoom(.8);if(k=='-')zoom(1.25)});

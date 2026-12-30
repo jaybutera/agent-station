@@ -6,9 +6,10 @@
 Reads Claude Code transcripts (~/.claude/projects) and herdr's agent list. The only things it
 can change: start an agent in herdr or reopen a closed one, shut one down, send a prompt to one, and bring an agent's pane to the front in herdr,
 and close a git worktree you confirm (trees.py).
-It also keeps its own projects.json and state.json. Local only: it binds to 127.0.0.1 and refuses requests that another website could make.
+It also keeps its own projects.json and state.json. It binds to 127.0.0.1 and refuses requests that another website could make.
+Your own phone can reach it through `tailscale serve` (phone.sh); every other machine on the tailnet is refused.
 """
-import glob, json, os, re, subprocess, sys, threading, time, urllib.request, uuid
+import glob, gzip, json, os, re, subprocess, sys, threading, time, urllib.request, uuid
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -866,6 +867,44 @@ def state():
         return cache[1]
 
 
+# ---------- your phone, over Tailscale ----------
+TAILSCALE = '/Applications/Tailscale.app/Contents/MacOS/Tailscale'
+net, net_lock = [0, {}], threading.Lock()    # when it was read, and what `tailscale status` said
+
+
+def tailnet():
+    """`tailscale status`, at most ten seconds old. Empty when Tailscale is off, which lets no one in."""
+    with net_lock:
+        if time.time() - net[0] > 10:
+            try:
+                r = subprocess.run([TAILSCALE, 'status', '--json'], capture_output=True, text=True, timeout=5, env={**os.environ, 'TAILSCALE_BE_CLI': '1'})
+                net[1] = json.loads(r.stdout)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                net[1] = {}
+            net[0] = time.time()
+        return net[1]
+
+
+def phones(d):
+    """Addresses of the phones and tablets signed in to the same Tailscale account as this Mac. Servers on the tailnet are not in it:
+    whoever gets into one of those must not be able to start agents here."""
+    me = d.get('Self', {}).get('UserID')
+    return {ip for p in (d.get('Peer') or {}).values() if me and p.get('UserID') == me and p.get('OS') in ('android', 'iOS') and not p.get('Expired')
+            for ip in p.get('TailscaleIPs') or []}
+
+
+def refusal(host, via):
+    """Why a request may not come in, or None. `via` is X-Forwarded-For, which tailscale serve always sets itself, so a request
+    from the tailnet cannot pass for a local one by naming 127.0.0.1 as its host."""
+    if via is None:
+        return None if host in ('127.0.0.1:%d' % PORT, 'localhost:%d' % PORT) else 'local only'
+    d = tailnet()
+    name = d.get('Self', {}).get('DNSName', '').rstrip('.')
+    if not name or host != '%s:%d' % (name, PORT):
+        return 'wrong address'
+    return None if via in phones(d) else 'Only a phone signed in to your own Tailscale account can open this.'
+
+
 # ---------- http ----------
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8'}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
@@ -879,19 +918,25 @@ class H(BaseHTTPRequestHandler):
 
     def reply(self, code, body, ctype='application/json'):
         b = body if isinstance(body, bytes) else json.dumps(body).encode()
+        small = len(b) > 1400 and self.headers.get('X-Forwarded-For') and 'gzip' in self.headers.get('Accept-Encoding', '')   # mobile data
+        if small:
+            b = gzip.compress(b, 5)
         self.send_response(code)
+        if small:
+            self.send_header('Content-Encoding', 'gzip')
         for k, v in (('Content-Type', ctype), ('Content-Length', len(b)), ('Cache-Control', 'no-store'), ('Content-Security-Policy', CSP),
                      ('X-Content-Type-Options', 'nosniff'), ('Referrer-Policy', 'no-referrer')):
             self.send_header(k, str(v))
         self.end_headers()
         self.wfile.write(b)
 
-    def local(self):
-        return self.headers.get('Host') in ('127.0.0.1:%d' % PORT, 'localhost:%d' % PORT)
+    def refused(self):
+        return refusal(self.headers.get('Host'), self.headers.get('X-Forwarded-For'))
 
     def do_GET(self):
-        if not self.local():
-            return self.reply(403, {'error': 'local only'})
+        no = self.refused()
+        if no:
+            return self.reply(403, {'error': no})
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
@@ -925,8 +970,9 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         # a web page elsewhere cannot send this header or origin, so it cannot drive the agents
-        if not self.local() or self.headers.get('X-Station') != '1' or self.headers.get('Origin') not in ('http://127.0.0.1:%d' % PORT, 'http://localhost:%d' % PORT):
-            return self.reply(403, {'error': 'local only'})
+        no = self.refused()
+        if no or self.headers.get('X-Station') != '1' or self.headers.get('Origin') != 'http://%s' % self.headers.get('Host'):
+            return self.reply(403, {'error': no or 'local only'})
         try:
             d = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 200_000)))
             if self.path == '/start':

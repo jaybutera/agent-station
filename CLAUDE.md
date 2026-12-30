@@ -11,7 +11,10 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_panes.py        # which session a herdr pane holds
     python3 -B test_waits.py        # an agent with a running task is waiting, not finished
     python3 -B test_commits.py      # new commits are noticed, counted and credited to the right agent
+    python3 -B test_phone.py        # only the owner's own phone gets in over Tailscale
+    sh phone.sh                     # opens it to the phone and prints the address; `sh phone.sh off` stops that
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
+    uv run --no-project --with playwright python test_mobile.py [screenshot folder] # the phone layout, by touch
 
 Started by hand; there is no service. Restart it after changing a `.py` file. HTML and JS are read fresh on each load.
 Run all tests before committing. When a change is visual, take screenshots and look at them.
@@ -33,6 +36,17 @@ Run all tests before committing. When a change is visual, take screenshots and l
   (`waits` in `server.py`). It never goes to the Finished dock then, and does not count as idle.
 - Commands come from the process list: a child of Claude that loaded a shell snapshot. Do not use the log for this, it can miss an end.
   A command where every program at the bottom only listens on a port is a dev server, which nobody waits for.
+
+## On the phone
+
+- `tailscale serve` passes the tailnet address on port 8795 to 127.0.0.1:8795. The server itself still binds to 127.0.0.1 only. Never use Funnel.
+- Only phones and tablets on the same Tailscale account get in (`refusal` in `server.py`). `hub`, `box` and other servers are refused,
+  because the page can start agents without permission prompts. New rules need a case in `test_phone.py`.
+- It is plain http inside the encrypted tailnet, so browser features that need https (such as the clipboard) are missing there.
+- The user wants it easy there, even if it looks less cool than on desktop. Nothing may need panning or precise aiming: the home screen is the
+  station with a list of agents or ships under it, a row flies the camera there, Previous and Next step on, tabs sit at the bottom.
+  All of it applies up to 860px wide (`wide()` and one `@media` block). Anything new needs a row or button at least 44px high.
+- `remote` in `live.js` is true on the phone: it polls less often, and the server compresses its replies, to spare mobile data.
 
 ## Worktree ships and commits
 
@@ -68,7 +82,7 @@ keep it that way, with no extra file reads and no model calls. If nothing is nam
 
 ## Safety rules
 
-- Bind to 127.0.0.1 only. Every POST checks the Host, the Origin and the `X-Station` header. Keep the strict CSP.
+- Bind to 127.0.0.1 only. Every request checks the Host and, over Tailscale, the device. Every POST also checks the Origin and the `X-Station` header. Keep the strict CSP.
 - Look an agent up in herdr again right before acting on it, so a reused pane never gets another agent's message.
 - A pane's session comes from the Claude process running in it (`in_pane`), not from herdr's `agent_session`: an agent that runs
   `claude --resume <another session> -p` overwrites that, which once showed one agent as two and got the real one deorbited.
