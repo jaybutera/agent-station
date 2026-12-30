@@ -7,10 +7,10 @@ const ago=t=>{const m=(Date.now()/1000-t)/60;return m<1?'now':m<60?(m|0)+'m':m<1
 
 const WHY={ask:'asked you something',cut:'stopped before finishing',done:'finished its turn'};
 const HUE={rust:'#7fdcff',ocean:'#ffd27a',giant:'#7ff0d0',ice:'#ff9a6b',moss:'#e8b7ff',ash:'#9fd0ff'},IDLE={ask:'#ff8a3c',cut:'#ff5d6c',done:'#8f8a80'};
-let ship=null,back=null,st={agents:[],projects:[],facts:{},work:{}},here=null,sel=null,first=true,pinned=new Set;
+let ship=null,back=null,st={agents:[],projects:[],facts:{},work:{}},here=null,sel=null,first=true,pinned=new Set,visited=new Set;
 const dying=[];const world=new T.Group;sc.add(world);
 const drones=new Map,hits=[],tags=[],flights=[],decks=[],sats=[];
-const mine=()=>st.agents.filter(a=>a.project==here),busy=a=>a.status=='working',look4=a=>pinned.has(a.id)||busy(a)||a.status=='blocked'||(!a.aside&&Date.now()/1000-a.at<86400*$('win').value);
+const mine=()=>st.agents.filter(a=>a.project==here),busy=a=>a.status=='working',look4=a=>pinned.has(a.id)||visited.has(a.id)||busy(a)||a.status=='blocked'||(!a.aside&&Date.now()/1000-a.at<86400*$('win').value);
 const waiting=p=>st.agents.filter(a=>a.project&&(!p||a.project==p)&&!busy(a)&&look4(a)&&!a.aside);
 const act=async(u,d)=>{try{await post(u,d);await poll()}catch(e){$('err').textContent=e.message}};
 const hit=(w,h,d,data)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d));m.visible=false;m.userData=data;hits.push(m);return m};
@@ -20,6 +20,7 @@ const put=(g,x,y,z)=>{g.position.set(x,y,z);world.add(g);return g};
 
 /* ---------- a station. Nothing here is decoration: each part is a count or a state from /state ---------- */
 const plat=(k,x,z,w,d,h)=>{k.box(M.dark,w,.9,d,x,0,z).box(M.hull,w-.8,.25,d-.8,x,.5,z).box(M.dark,w*.5,1.4,d*.5,x,-1.1,z);for(const s of[-1,1])k.box(h.g,w-.4,.1,.1,x,.3,z+s*(d/2+.02)).box(h.g,.1,.1,d-.4,x+s*(w/2+.02),.3,z)};
+const fire=(c,o)=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(2.2),transparent:true,opacity:o,blending:T.AdditiveBlending,depthWrite:false});
 const lampOff=std('#2b3236',.5,.2),hourMat=[lampOff,glow('#ffd9a0',.35),glow('#ffd9a0',.9),glow('#ffd9a0',1.9)];
 const bowl=c=>{const m=std(c,.5,.15);m.side=T.DoubleSide;return m},DISH=bowl('#d6d1c6'),dim=(c=>k=>c[k]||(c[k]=std('#'+new T.Color(k).multiplyScalar(.5).getHexString(),.6,.15)))({}),lit=(c=>k=>c[k]||(c[k]=bowl(k)))({});
 let part={},sig={},color='#7fdcff',kind='plain';
@@ -77,21 +78,37 @@ function ships(dt){for(const f of[...flights]){f.t+=dt;if(f.t<0)continue;f.g.vis
 function sync(){if(!st.projects.length)return;
  if(!here||!st.projects.some(p=>p.name==here)){const w=mem('here');here=st.projects.some(p=>p.name==w)?w:st.projects[0].name;build()}
  if(sel&&!agent()){const o=st.agents.find(a=>a.pane&&a.pane==sel.pane);if(o){sel=null;drafts[o.id]=$('msg').value;$('msg').value='';return choose(o.id)}}
- const live=new Map;for(const a of mine())if(look4(a)){live.set(a.id,{a,key:busy(a)?a.stage||'write':a.stop,name:a.title});for(const s of a.subs)if(s.live)live.set(a.id+'/'+s.id,{a,s,key:s.stage||'write',name:s.title})}
- for(const[id,d]of drones)if(!live.has(id)){untag(d.tag);const a=id.split('/')[0];/* only an agent that really ended in herdr burns; one that is merely hidden or renamed does not */
+ /* an old agent that is hidden comes out while another one reads it */
+ visited=new Set(st.agents.flatMap(a=>busy(a)?[a.to,...a.subs.map(s=>s.to)]:[]).filter(o=>o?.kind=='agent').map(o=>o.id.split('/')[0]));
+ const live=new Map;for(const a of mine())if(look4(a)){live.set(a.id,{a,to:busy(a)&&a.to,key:busy(a)?a.stage||'write':a.stop,name:a.title});for(const s of a.subs)if(s.live)live.set(a.id+'/'+s.id,{a,s,to:s.to,key:s.stage||'write',name:s.title})}
+ for(const[id,d]of drones)if(!live.has(id)){untag(d.tag);if(d.ray){wipe(d.ray);wipe(d.tip)}const a=id.split('/')[0];/* only an agent that really ended in herdr burns; one that is merely hidden or renamed does not */
   if(d.pane&&!st.error&&!st.agents.some(x=>x.id==a||x.pane==d.pane))deorbit(d);else wipe(d.g);if(follow==d)follow=null;drones.delete(id)}
  for(const[id,x]of live){let d=drones.get(id);if(!d){d={id,seed:R()*9,pos:V(R()*6-3,12,R()*6-3)};d.g=droneGeo(color,!x.s);if(x.s)d.g.scale.setScalar(.8);d.g.add(hit(3,3,3,{drone:d}));world.add(d.g);d.beam=new T.Mesh(new T.CylinderGeometry(.05,.05,3,6),tint(color).g);d.beam.position.y=2.6;d.g.add(d.beam);
-   d.tag=tag('ag',()=>{const s=sel&&key(sel)==d.id;return s||view.d<58||(d.busy&&view.d<160)?{p:d.g.position.clone().add(V(0,d.busy?4.4:1.6,0)),h:esc(cut(d.name,s?60:28))}:null});drones.set(id,d);if(first)d.snap=true}
-  d.key=x.key;d.name=x.name;d.pane=x.a.pane;d.busy=busy(x.a);d.beam.visible=d.busy}
+   d.tag=tag('ag',()=>{const s=sel&&key(sel)==d.id;return s||d.at||view.d<58||(d.busy&&view.d<160)?{p:d.g.position.clone().add(V(0,d.busy?4.4:1.6,0)),up:d.busy,h:esc(cut(d.name,s?60:28))+(d.at?`<small>${VERB[d.at.how]} ${esc(cut(d.at.name,40))}</small>`:'')}:null});drones.set(id,d);if(first)d.snap=true}
+  d.want=x.to||null;d.key=x.key;d.name=x.name;d.pane=x.a.pane;d.busy=busy(x.a);d.beam.visible=d.busy}
  const n={};for(const d of drones.values())d.n=n[d.key]=(n[d.key]??-1)+1;
  refresh();const g=st.agents.filter(a=>a.project),w=waiting();$('s1').innerHTML=`<b>${g.filter(busy).length}</b> working`;$('ops').innerHTML=`Operations${w.length?` <b>${w.length} idle</b>`:''}`;$('where').textContent=here;$('err').textContent=st.error||'';
  rows();head();const wt=st.facts.trees||[],ww=wt.filter(t=>t.state=='work').length;$('bw').innerHTML=`Worktrees${ww?` <b>${ww} unfinished</b>`:''}`;if(!$('board').hidden)drawBoard();if(!$('map').hidden)drawMap();first=false}
 const spot=d=>{const n=d.n,p=decks.find(m=>m.key==d.key).pos;return d.key=='write'?V(p.x-2.7+(n%3)*2.7,1.75+(n/6|0)*4,p.z-1.3+((n/3|0)%2)*2.6):d.key in IDLE?V(p.x-4.8+(n%5)*2.4,1.5+(n/25|0)*2,p.z+4.8-((n/5|0)%5)*2.4):V(p.x-4.4+(n%5)*2.2,2,p.z+4.2+(n/5|0)*2.2)};
-function flyDrones(dt,t){for(const d of drones.values()){const to=spot(d);if(d.snap){d.pos.copy(to);d.snap=false}const v=to.sub(d.pos),l=v.length();if(l>.05){d.pos.addScaledVector(v.clone().normalize(),Math.min(l,dt*Math.min(12,1+l*1.4)));if(l>9&&d.pos.y<13)d.pos.y+=dt*8}
- d.g.position.copy(d.pos);if(!calm&&d.busy)d.g.position.y+=Math.sin(t*1.8+d.seed)*.12;const r=l>.6?Math.atan2(v.x,v.z):d.key=='write'?Math.PI:d.busy?Math.sin(t*.6+d.seed)*.6:0;let e=r-d.g.rotation.y;e=Math.atan2(Math.sin(e),Math.cos(e));d.g.rotation.y+=e*Math.min(1,dt*4)}}
+/* ---------- visits: an agent flies to the object its latest tool call names, and works on it there ---------- */
+const VERB={read:'reading',write:'writing to',run:'running in'};
+/* where that object is at this station right now, or null if it is not here */
+function place(o,d){if(!o)return null;if(o.kind=='tree')return sig.docked?.get(o.id)?.clone().add(V(0,.4,0))||null;
+ if(o.kind=='agent'){const x=drones.get(o.id)||drones.get(o.id.split('/')[0]);return x&&x!=d?x.pos.clone():null}
+ if(o.kind=='cut'){const i=st.facts.videos?.cuts.indexOf(o.id)??-1;return kind!='youtube'||i<0||i>27?null:V(-19.5+(i%14)*3,2.2,25.5+(i/14|0)*5)}
+ return kind!='research'?null:o.kind=='towers'?V(-11,6.5,28):o.kind=='yard'?V(34,3,28):o.kind=='cargo'?V(66,4,30):null}
+const same=(a,b)=>a&&b&&a.kind==b.kind&&a.id==b.id,RAY={read:fire('#58c8ff',.34),write:fire('#ff8a3c',.75),run:fire('#dfe8ff',.4)};
+/* stay long enough to be seen: agents often move on within a second */
+function visit(d,t){const w=place(d.want,d)&&d.want;if(w&&(!d.at||same(w,d.at)||d.there&&t-d.there>2.5)){if(!same(w,d.at))d.there=0;d.at=w}else if(!w&&d.at&&d.there&&t-d.there>5)d.at=null;
+ const p=place(d.at,d);if(!p){d.at=null;d.there=0;return null}const a=d.seed*2.1;return{p,to:p.clone().add(V(Math.cos(a)*2.1,d.at.kind=='towers'||d.at.kind=='cargo'?5:3.1,Math.sin(a)*2.1))}}
+function work(d,v,t){const on=v&&d.there;if(!on){if(d.ray)d.ray.visible=d.tip.visible=false;return}
+ if(!d.ray){d.ray=new T.Mesh(new T.CylinderGeometry(.5,.5,1,10,1,true),RAY.read);d.tip=new T.Mesh(new T.SphereGeometry(1,12,8),RAY.write);world.add(d.ray,d.tip)}
+ const h=d.at.how,k=calm?0:t+d.seed,e=v.p.clone().add(h=='read'?V(Math.sin(k*1.7)*1.1,0,Math.cos(k*1.3)*1.1):h=='write'?V(Math.sin(k*9)*.5,0,Math.cos(k*7)*.5):V(0,0,0)),a=d.g.position,l=a.distanceTo(e),r=h=='read'?.55:h=='write'?.2+(calm?0:R()*.14):.1;
+ d.ray.visible=true;d.ray.material=RAY[h];d.ray.position.copy(a).lerp(e,.5);d.ray.quaternion.setFromUnitVectors(V(0,1,0),e.sub(a).normalize());d.ray.scale.set(r,l,r);d.tip.visible=h=='write';if(h=='write'){d.tip.position.copy(v.p).add(V(Math.sin(k*9)*.5,0,Math.cos(k*7)*.5));d.tip.scale.setScalar(.45+(calm?0:R()*.35))}}
+function flyDrones(dt,t){for(const d of drones.values()){const vis=visit(d,t),to=vis?vis.to:spot(d);if(vis&&!d.there&&d.pos.distanceTo(to)<1)d.there=t;if(d.snap){d.pos.copy(to);d.snap=false}const v=to.sub(d.pos),l=v.length();if(l>.05){d.pos.addScaledVector(v.clone().normalize(),Math.min(l,dt*Math.min(vis?34:16,1+l*1.4)));if(l>9&&d.pos.y<13)d.pos.y+=dt*8}
+ d.g.position.copy(d.pos);if(!calm&&d.busy)d.g.position.y+=Math.sin(t*1.8+d.seed)*.12;work(d,vis,t);const r=l>.6?Math.atan2(v.x,v.z):vis?Math.atan2(vis.p.x-d.pos.x,vis.p.z-d.pos.z):d.key=='write'?Math.PI:d.busy?Math.sin(t*.6+d.seed)*.6:0;let e=r-d.g.rotation.y;e=Math.atan2(Math.sin(e),Math.cos(e));d.g.rotation.y+=e*Math.min(1,dt*4)}}
 
 /* ---------- deorbit: an agent that has ended powers off, falls away from the station and burns up over the planet ---------- */
-const fire=(c,o)=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(2.2),transparent:true,opacity:o,blending:T.AdditiveBlending,depthWrite:false});
 const wideView=()=>{const v=back&&back.here==here&&back.d>70?back:OVER();return v};
 function deorbit(d){const i=hits.findIndex(h=>h.userData.drone==d);if(i>=0)hits.splice(i,1);if(calm)return wipe(d.g);
  /* it lands where the pulled-back camera will see open planet, below the station */
@@ -288,5 +305,6 @@ fit();addEventListener('resize',()=>{fit();if(!$('map').hidden)drawMap()});overv
 {let last=performance.now();const p=V(0,0,0);rn.setAnimationLoop(n=>{const dt=Math.min((n-last)/1000,.1),t=n/1000;last=n;flyDrones(dt,t);burn(dt);ships(dt);centre(dt);moveCam(dt);cam.updateMatrixWorld();
  if(!calm){planet.rotation.y+=dt*.0012;pu.t.value+=dt*.002}spinSats(dt);streaks(dt);
  for(const m of decks){if(!m.roof)continue;const o=view.d<62&&Math.hypot(view.x-m.pos.x,view.z-m.pos.z)<9;m.open+=((o?1:0)-m.open)*Math.min(1,dt*3);m.roof.position.y=m.open*9;m.roof.visible=m.open<.8}
- for(const g of tags){const r=jump||view.d>420?null:g.fn();if(r){p.copy(r.p).project(cam);if(p.z<1&&Math.abs(p.x)<1.05&&Math.abs(p.y)<1.05){g.e.hidden=false;if(g.h!=r.h)g.e.innerHTML=g.h=r.h;g.e.style.transform=`translate(${((p.x+1)/2*innerWidth).toFixed(1)}px,${((1-p.y)/2*innerHeight).toFixed(1)}px) translate(-50%,-100%)`;continue}}g.e.hidden=true}
+ const set=[];/* labels of working agents move up until they do not cover another */
+ for(const g of tags){const r=jump||view.d>420?null:g.fn();if(r){p.copy(r.p).project(cam);if(p.z<1&&Math.abs(p.x)<1.05&&Math.abs(p.y)<1.05){g.e.hidden=false;if(g.h!=r.h)g.e.innerHTML=g.h=r.h;const X=(p.x+1)/2*innerWidth;let Y=(1-p.y)/2*innerHeight;if(r.up){if(g.m!=r.h){g.m=r.h;g.w=g.e.offsetWidth;g.t=g.e.offsetHeight}for(let i=0;i<set.length;i++){const o=set[i];if(Math.abs(o[0]-X)<(o[2]+g.w)/2+4&&Y>o[1]-o[3]&&Y-g.t<o[1]){Y=o[1]-o[3]-1;i=-1}}set.push([X,Y,g.w,g.t])}g.e.style.transform=`translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`;continue}}g.e.hidden=true}
  comp.render()})}

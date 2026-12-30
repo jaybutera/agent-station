@@ -7,10 +7,11 @@ agents, and everything on screen is read from this Mac. It can also start, messa
 
     python3 -B server.py            # http://127.0.0.1:8795, standard library only, no build step
     python3 -B test_trees.py        # closes worktrees in a throwaway home folder, checks no work is lost
+    python3 -B test_aim.py          # which object a tool call is about
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
 
 Started by hand; there is no service. Restart it after changing a `.py` file. HTML and JS are read fresh on each load.
-Run both tests before committing. When a change is visual, take screenshots and look at them.
+Run all tests before committing. When a change is visual, take screenshots and look at them.
 
 ## Files
 
@@ -22,6 +23,13 @@ Run both tests before committing. When a change is visual, take screenshots and 
 - `lib/`: three.js r147, vendored. `mockup/`: the first fake-data prototype, not served.
 - Not in git: `state.json` (agents moved or set aside), `trees-seen.json` and `trees-about.json` (caches),
   `kept/` (files saved from closed worktrees, which may be the only copy: never delete it).
+
+## Visits
+
+A working drone flies to the object its latest tool call names (`aim_at` in `server.py`, `place` and `visit` in `live.js`):
+a worktree, another agent, the backtest towers or results, the cargo ship, or a finished video. The blue cone is reading,
+the orange spark is writing, the thin white line is running something. It is plain text matching on data already loaded:
+keep it that way, with no extra file reads and no model calls. If nothing is named, the drone goes to its work deck.
 
 ## Design rules from the user
 

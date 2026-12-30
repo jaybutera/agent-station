@@ -1,6 +1,6 @@
 """uv run --no-project --with playwright python test_page.py: a quick look at the running game. Reads only: starts, messages and ends no agent.
 
-Needs the server on :8795 and a Playwright Chromium. Screenshots go to the folder given as the first argument.
+Needs the server on :8795 (or PORT) and a Playwright Chromium. Screenshots go to the folder given as the first argument.
 """
 import glob, os, sys
 from playwright.sync_api import sync_playwright
@@ -16,7 +16,7 @@ with sync_playwright() as p:
     shot = lambda n: OUT and g.screenshot(path=os.path.join(OUT, n + '.png'))
     wait = g.wait_for_timeout
     dist = lambda: g.evaluate('Math.round(view.d)')
-    g.goto('http://127.0.0.1:8795/')
+    g.goto('http://127.0.0.1:%s/' % os.environ.get('PORT', 8795))
     for _ in range(60):                       # the first worktree scan takes about ten seconds
         wait(500)
         if g.evaluate('(st.facts.trees||[]).length'):

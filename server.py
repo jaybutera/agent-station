@@ -91,7 +91,7 @@ def entries(line):
         elif k == 'tool_use':
             i = b.get('input') or {}
             full = i.get('command') or i.get('prompt') or json.dumps(i, indent=1)
-            out.append({'k': 'tool', 't': t, 'n': b.get('name', ''), 's': brief(b.get('name'), i)[:300], 'f': str(full)[:6000]})
+            out.append({'k': 'tool', 't': t, 'n': b.get('name', ''), 'w': d.get('cwd') or '', 's': brief(b.get('name'), i)[:300], 'f': str(full)[:6000]})
         elif k == 'tool_result':
             s = result_text(b.get('content')).strip()
             out.append({'k': 'out', 't': t, 's': s[:6000], 'e': bool(b.get('is_error'))})
@@ -151,7 +151,7 @@ def tail(path):
         for e in reversed(es):
             if e['k'] == 'tool':
                 r['tool'], r['arg'] = e['n'], e['f'] if e['n'] == 'Bash' else e['s']
-                r['doing'] = e['s']
+                r['doing'], r['full'], r['cwd'] = e['s'], e['f'], e['w']
                 break
             if e['k'] in ('say', 'you', 'think'):
                 break
@@ -172,6 +172,59 @@ def stage(t):
     if n in WRITES or not n:
         return 'write'
     return 'run'
+
+
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1(.*?)(?:\n[ \t]*\2[ \t]*(?=\n|$)|\Z)", re.S)      # a long one is cut off before its end
+CHANGES = re.compile(r'\b(git (-C \S+ )?(add|commit|merge|rebase|apply|checkout|cherry-pick|reset|stash)|sed -i|tee|mv|cp|rm|touch|mkdir|patch)\b|(?<![0-9&=<>-])>>?\s*(?!/dev/null|[&=(])[\w~/."$]')
+UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
+LOG = re.compile(r'\.claude/projects/[^\s"\'/]+/(%s)(?:\.jsonl|/subagents/(agent-[\w-]+))' % UUID)
+HERDR = re.compile(r'\bherdr (?:agent|pane) (?:read|prompt|get|send-keys|send-text|wait|focus|attach|explain|run) (?:--pane )?[\'"]?([\w:.-]+)')
+tree_pat = [None, None, {}]
+
+
+def aim_at(t, sid, by_name, ids):
+    """The object in the game that an agent's latest tool call names, or None. Reads only text that is already loaded.
+    kind is tree, agent, towers, yard, cargo or cut. how is read, write or run."""
+    n = t.get('tool')
+    if n in WRITES:
+        s = t.get('doing', '')                       # the file, never the text being written into it
+    elif n == 'Bash':
+        s = HEREDOC.sub(' ', t.get('full', ''))
+    elif n in READS or n == 'SendMessage':
+        s = t.get('full', '')
+    else:
+        return None
+    how = 'write' if n in WRITES or n == 'SendMessage' else 'read' if stage(t) == 'read' else 'write' if CHANGES.search(s) else 'run'
+    def agent(i, sub=None):
+        return {'kind': 'agent', 'id': i + ('/' + sub if sub else ''), 'how': how, 'name': ids[i]} if i in ids and i != sid else None
+    if n == 'SendMessage':
+        m = re.search(r'"to": "([^"]+)"', s)
+        return agent(by_name.get(m[1])) if m else None
+    if n == 'Bash':
+        if re.search(r'\bgit (-C \S+ )?push\b', s):
+            return {'kind': 'cargo', 'how': 'write', 'name': 'the cargo ship'}
+        m = HERDR.search(s)
+        if m and (r := agent(by_name.get(m[1]))):
+            return {**r, 'how': 'read' if re.search(r'(agent|pane) (read|get|wait|explain)', m[0]) else 'write'}
+        if re.search(r'\bpython3? \S*(bt|jobs)\.py\b|:8790/jobs', s):
+            return {'kind': 'towers', 'how': how, 'name': 'the backtest towers'}
+        if re.search(r':8790/runs|/ict-runs\b', s):
+            return {'kind': 'yard', 'how': how, 'name': 'backtest results'}
+    for m in LOG.finditer(s):
+        if r := agent(m[1], m[2]):
+            return r
+    if m := re.search(r'yt-channel/videos/([\w.-]+)', s):
+        return {'kind': 'cut', 'id': m[1], 'how': how, 'name': m[1]}
+    if tree_pat[0] is not trees.found['trees']:      # the list is replaced as a whole when it changes
+        l = {t['path']: t['branch'] or t['name'] for t in trees.found['trees'] if not t['main']}
+        full = {p.replace('~', trees.HOME, 1): p for p in l}
+        tree_pat[:] = [trees.found['trees'], trees.mentions([*l, *full]) if l else None, {**{p: (p, b) for p, b in l.items()}, **{f: (p, l[p]) for f, p in full.items()}}]
+    if tree_pat[1]:
+        m = tree_pat[1].search(s) or tree_pat[1].match(t.get('cwd') or '')      # named, or it is working inside one
+        if m:
+            p, b = tree_pat[2][m[1]]
+            return {'kind': 'tree', 'id': p, 'how': how, 'name': b}
+    return None
 
 
 paths, repos = {}, {}
@@ -495,7 +548,7 @@ def subs(path, now, busy):
         s = {'id': os.path.basename(lp)[:-6], 'title': m.get('description') or m.get('agentType'), 'type': m.get('agentType'), 'at': at, 'live': live}
         if live:
             t = tail(lp)
-            s.update(stage=stage(t), doing=t.get('doing', ''))
+            s.update(stage=stage(t), doing=t.get('doing', ''), t=t)
         out.append(s)
     out.sort(key=lambda s: -s['at'])
     return out[:30]
@@ -554,8 +607,14 @@ def state():
                         h['yesterday'] += 1
             out.append({'id': sid, 'title': title, 'project': proj, 'repo': repo, 'cwd': cwd, 'status': st, 'stop': 'ask' if st == 'blocked' else t.get('stop', 'done'),
                         'aside': c['aside'].get(sid, 0) >= t['at'] > 0,
-                        'at': t['at'], 'stage': stage(t) if busy else None, 'doing': t.get('doing', '') if busy else '', 'line': t['line'],
+                        't': t if busy else None, 'at': t['at'], 'stage': stage(t) if busy else None, 'doing': t.get('doing', '') if busy else '', 'line': t['line'],
                         'can': bool(a), 'pane': a and a['pane_id'], 'subs': ss})
+        ids = {a['id']: a['title'] for a in out}
+        by_name = {k: sid for sid, a in hs.items() for k in (a.get('name'), a.get('pane_id'), a.get('terminal_id'), a.get('terminal_title_stripped')) if k}
+        for a in out:                                # what each one is at right now, for the drones to fly to
+            for x in (a, *a['subs']):
+                t = x.pop('t', None)
+                x['to'] = aim_at(t, a['id'], by_name, ids) if t else None
         cache[:] = [time.time(), {'agents': out}]
         cache[:] = [time.time(), {'agents': out, 'folders': folders(c), 'projects': c['projects'], 'facts': facts(now), 'work': spent, 'error': err, 'now': now}]
         return cache[1]
