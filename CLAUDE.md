@@ -9,6 +9,7 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_trees.py        # closes worktrees in a throwaway home folder, checks no work is lost
     python3 -B test_aim.py          # which object a tool call is about
     python3 -B test_panes.py        # which session a herdr pane holds
+    python3 -B test_waits.py        # an agent with a running task is waiting, not finished
     python3 -B test_commits.py      # new commits are noticed, counted and credited to the right agent
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
 
@@ -25,6 +26,13 @@ Run all tests before committing. When a change is visual, take screenshots and l
 - `lib/`: three.js r147, vendored. `mockup/`: the first fake-data prototype, not served.
 - Not in git: `state.json` (agents moved or set aside), `trees-seen.json` and `trees-about.json` (caches),
   `kept/` (files saved from closed worktrees, which may be the only copy: never delete it).
+
+## Waiting is not finished
+
+- An agent that ended its turn is still waiting while a background command, a subagent or a `ScheduleWakeup` timer of its own runs
+  (`waits` in `server.py`). It never goes to the Finished dock then, and does not count as idle.
+- Commands come from the process list: a child of Claude that loaded a shell snapshot. Do not use the log for this, it can miss an end.
+  A command where every program at the bottom only listens on a port is a dev server, which nobody waits for.
 
 ## Worktree ships and commits
 

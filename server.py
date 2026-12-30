@@ -133,7 +133,8 @@ def entries(line):
         elif k == 'tool_use':
             i = b.get('input') or {}
             full = i.get('command') or i.get('prompt') or json.dumps(i, indent=1)
-            out.append({'k': 'tool', 't': t, 'n': b.get('name', ''), 'w': d.get('cwd') or '', 's': brief(b.get('name'), i)[:300], 'f': str(full)[:6000]})
+            out.append({'k': 'tool', 't': t, 'n': b.get('name', ''), 'w': d.get('cwd') or '', 's': brief(b.get('name'), i)[:300], 'f': str(full)[:6000],
+                        **({'wake': 0 if i.get('stop') else i.get('delaySeconds'), 'why': str(i.get('reason') or '')[:200]} if b.get('name') == 'ScheduleWakeup' else {})})
         elif k == 'tool_result':
             s = result_text(b.get('content')).strip()
             out.append({'k': 'out', 't': t, 's': s[:6000], 'e': bool(b.get('is_error'))})
@@ -199,6 +200,10 @@ def tail(path):
                 break
         r['commits'] = [(datetime.fromisoformat(e['t'].replace('Z', '+00:00')).timestamp(), e['w'], c) for e in es if e['k'] == 'tool' and e['n'] == 'Bash' and e['t']
                         and COMMIT.search(c := HEREDOC.sub(' ', e['f']))][-5:]
+        w = next((e for e in reversed(es) if 'wake' in e), None)
+        if w and w['t'] and isinstance(w['wake'], (int, float)) and w['wake']:
+            since = datetime.fromisoformat(w['t'].replace('Z', '+00:00')).timestamp()
+            r['wake'] = {'what': w['why'] or 'a timer it set', 'since': since, 'until': since + min(3600, max(60, w['wake']))}
         end = next((e for e in reversed(es) if e['k'] != 'cmd'), None)
         # how it stopped: it asked you something, it was cut off before replying, or it said its piece
         r['stop'] = 'done' if not end else 'cut' if end['k'] != 'say' else 'ask' if '?' in end['s'][-260:] else 'done'
@@ -439,8 +444,10 @@ def procs():
 
 def shut_agent(sid, a, sure):
     """End one agent: close its herdr pane, which ends Claude and everything it started, and check that it is gone. The log stays on disk."""
-    if a['agent_status'] == 'working' and not sure:
-        return 409, {'error': 'It started working since you looked, so it was left open.'}
+    if not sure:
+        now = next((x for x in state()['agents'] if x['id'] == sid), {})
+        if a['agent_status'] == 'working' or now.get('waits'):
+            return 409, {'error': 'It started working since you looked, so it was left open.' if a['agent_status'] == 'working' else 'It is waiting for something that is still running, so it was left open.'}
     pane = a['pane_id']
     code, out = herdr('pane', 'process-info', '--pane', pane)
     if code:
@@ -702,7 +709,7 @@ def hangar():
             for t in trees.found['trees'] if not t['main']]
 
 
-def subs(path, now, busy):
+def subs(path, now, busy, alive=False):
     """(on station now, all) for one session's subagents."""
     out = []
     for mp in glob.glob(os.path.join(path[:-6], 'subagents', '*.meta.json')):
@@ -714,7 +721,7 @@ def subs(path, now, busy):
         except ValueError:
             continue
         at = os.path.getmtime(lp)
-        live = busy and not m.get('finished') and now - at < 900
+        live = not m.get('finished') and now - at < 900 and (busy or alive and tail(lp)['stop'] == 'cut')      # its lead can end its turn first
         s = {'id': os.path.basename(lp)[:-6], 'title': m.get('description') or m.get('agentType'), 'type': m.get('agentType'), 'at': at, 'live': live}
         if live:
             t = tail(lp)
@@ -722,6 +729,50 @@ def subs(path, now, busy):
         out.append(s)
     out.sort(key=lambda s: -s['at'])
     return out[:30]
+
+
+SHELL = '.claude/shell-snapshots/'            # every command Claude runs starts by loading one of these
+plain = lambda s: re.sub(r'\W', '', s.replace('\\012', ''))
+known = {}                                   # shell pid: the tool call that started it
+serving = {}                                 # shell pid: (looked at, only a server?)
+
+
+def only_serves(pid, kids, now):
+    """A dev server left running is not something an agent waits for: every program at the bottom of it is listening for connections."""
+    if now - serving.get(pid, (0,))[0] > 30:
+        ends, todo = [], [pid]
+        while todo:
+            p = todo.pop()
+            todo += kids.get(p, [])
+            if not kids.get(p):
+                ends.append(p)
+        r = subprocess.run(['lsof', '-w', '-nP', '-a', '-iTCP', '-sTCP:LISTEN', '-Fp', '-p', ','.join(map(str, ends))], capture_output=True, text=True, timeout=10)
+        serving[pid] = (now, set(ends) <= {int(l[1:]) for l in r.stdout.splitlines() if l[0] == 'p'})
+    return serving[pid][1]
+
+
+def call_of(pid, command, path):
+    """The tool call that started a background command, found once in the end of the agent's log."""
+    if pid not in known:
+        have, size = plain(command), os.path.getsize(path)
+        es = [e for l in chunk(path, max(0, size - 4_000_000), size)[2] if '"Bash"' in l for e in entries(l) if e['k'] == 'tool' and e['n'] == 'Bash']
+        known[pid] = next((e for e in reversed(es) if len(k := plain(e['f'])[:70]) > 3 and k in have), {})
+    return known[pid]
+
+
+def waits(pids, ps, kids, t, ss, path, now):
+    """What an agent that ended its turn is still waiting for: commands it left running, its subagents, or a timer. It goes on by itself when they end.
+    From the processes, not the log: a log can miss the end of a command."""
+    out = []
+    for p in (k for pid in pids for k in kids.get(pid, [])):
+        if SHELL in ps[p][1] and not only_serves(p, kids, now):
+            e = call_of(p, ps[p][1], path)
+            out.append({'what': e.get('s') or 'a background command', 'since': e.get('t') and datetime.fromisoformat(e['t'].replace('Z', '+00:00')).timestamp(),
+                        'call': e and {'tool': 'Bash', 'arg': e['f'], 'full': e['f'], 'doing': e['s'], 'cwd': e['w']}})
+    out += [{'what': 'its subagent: ' + (s['title'] or 'untitled'), 'since': None} for s in ss if s['live']]
+    if pids and t.get('wake') and t['wake']['until'] > now:
+        out.append(t['wake'])
+    return sorted(out, key=lambda w: -(w['since'] or 0))
 
 
 lock, cache = threading.Lock(), [0, None]
@@ -739,7 +790,15 @@ def state():
             hs, err = herdr_agents(), None
         except Exception as e:
             hs, err = {}, str(e)
-        seen, running = {sid: a for sid, a in hs.items()}, set(holders(procs()).values())
+        ps, pids, kids = procs(), {}, {}
+        for pid, sid in holders(ps).items():
+            pids.setdefault(sid, []).append(pid)
+        for p, (up, _) in ps.items():
+            kids.setdefault(up, []).append(p)
+        for old in (known, serving):
+            for p in [p for p in old if p not in ps]:
+                del old[p]
+        seen, running = {sid: a for sid, a in hs.items()}, set(pids)
         for p in glob.glob(os.path.join(ROOT, '*', '*.jsonl')):
             sid = os.path.basename(p)[:-6]
             paths.setdefault(sid, p)
@@ -762,7 +821,8 @@ def state():
                         if k == 'cwd': cwd = v
                         else: title = v
             busy = st == 'working'
-            ss = subs(p, now, busy) if p and now - t['at'] < DAY else []
+            ss = subs(p, now, busy, sid in pids) if p and now - t['at'] < DAY else []
+            wait = waits(pids.get(sid, []), ps, kids, t, ss, p, now) if p and st not in ('working', 'blocked') else []
             title = title if title and not title.lower().startswith('claude') else 'New agent'
             repo = project(cwd) if cwd else 'other'
             proj = sort_into(c, sid, repo, title)
@@ -777,7 +837,7 @@ def state():
                         h['yesterday'] += 1
             out.append({'id': sid, 'title': title, 'project': proj, 'repo': repo, 'cwd': cwd, 'status': st, 'stop': 'ask' if st == 'blocked' else t.get('stop', 'done'),
                         'aside': c['aside'].get(sid, 0) >= t['at'] > 0,
-                        't': t if busy else None, 'c': t.get('commits'), 'at': t['at'], 'stage': stage(t) if busy else None, 'doing': t.get('doing', '') if busy else '', 'line': t['line'],
+                        'waits': wait, 't': t if busy else next((w['call'] for w in wait if w.get('call')), None), 'c': t.get('commits'), 'at': t['at'], 'stage': stage(t) if busy else None, 'doing': t.get('doing', '') if busy else '', 'line': t['line'],
                         'can': bool(a), 'away': not a and sid in running, 'pane': a and a['pane_id'], 'subs': ss})
         ids = {a['id']: a['title'] for a in out}
         by_name = {k: sid for sid, a in hs.items() for k in (a.get('name'), a.get('pane_id'), a.get('terminal_id'), a.get('terminal_title_stripped')) if k}
@@ -786,6 +846,10 @@ def state():
             for x in (a, *a['subs']):
                 t = x.pop('t', None)
                 x['to'] = aim_at(t, a['id'], by_name, ids) if t else None
+            if a['waits'] and a['to']:                # its command runs there while it waits
+                a['to']['how'] = 'run'
+            for w in a['waits']:
+                w.pop('call', None)
         cache[:] = [time.time(), {'agents': out}]
         for a in out:                                # the open worktrees it works in: its folder, what it changes now, then where it did most
             a['trees'] = trees_of(a)
