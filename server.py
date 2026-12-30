@@ -4,7 +4,7 @@
     python3 -B server.py [port]      then open http://127.0.0.1:8795
 
 Reads Claude Code transcripts (~/.claude/projects) and herdr's agent list. The only things it
-can change: start an agent in herdr, shut one down, send a prompt to one, and bring an agent's pane to the front in herdr,
+can change: start an agent in herdr or reopen a closed one, shut one down, send a prompt to one, and bring an agent's pane to the front in herdr,
 and close a git worktree you confirm (trees.py).
 It also keeps its own projects.json and state.json. Local only: it binds to 127.0.0.1 and refuses requests that another website could make.
 """
@@ -17,6 +17,7 @@ import trees
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.expanduser('~/.claude/projects')
+LIVE = os.path.expanduser('~/.claude/sessions')  # one file for each running Claude: its pid and session
 JOBS = os.environ.get('JOBS_URL', 'http://127.0.0.1:8790')
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8795
 DAY = 86400
@@ -34,13 +35,54 @@ def herdr(*args, timeout=20):
     return r.returncode, (r.stdout or r.stderr).strip()
 
 
+def holders(ps):
+    """{pid: session id} for every Claude running now, from the file each one keeps about itself."""
+    out = {}
+    for f in glob.glob(os.path.join(LIVE, '*.json')):
+        try:
+            d = json.load(open(f))
+            if 'claude' in ps.get(d['pid'], (0, ''))[1].lower() and ID.match(d['sessionId']):      # not a reused pid
+                out[d['pid']] = d['sessionId']
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return out
+
+
+def in_pane(shell, ps, held):
+    """The session of the Claude started from a pane's shell. Not herdr's own answer: when an agent runs
+    `claude --resume <another session>` as a command, herdr takes that for the pane's session, and the agent would show up twice."""
+    level, seen = {shell} if shell else set(), set()
+    while level:
+        for p in sorted(level):
+            if p in held:
+                return held[p]
+        seen |= level
+        level = {p for p, (up, _) in ps.items() if up in level} - seen
+    return None
+
+
+shells = {}                                  # terminal id: the pane's shell, which stays the same as long as the pane does
+
+
+def shell_of(a):
+    t = a.get('terminal_id')
+    if t not in shells:
+        code, out = herdr('pane', 'process-info', '--pane', a['pane_id'])
+        if code:
+            return None
+        r = json.loads(out)['result']
+        shells[t] = r.get('process_info', r).get('shell_pid')
+    return shells[t]
+
+
 def herdr_agents():
     code, out = herdr('agent', 'list')
     if code:
         raise RuntimeError('herdr: ' + out[:200])
-    res = {}
+    res, ps = {}, procs()
+    held = holders(ps)
     for a in json.loads(out)['result']['agents']:
-        sid = (a.get('agent_session') or {}).get('value')
+        sid = in_pane(shell_of(a), ps, held) or (a.get('agent_session') or {}).get('value')
         if a.get('agent') == 'claude':        # no session id until its first message
             res[sid if sid and ID.match(sid) else 'new-' + re.sub(r'\W', '-', a['pane_id'])] = a
     return res
@@ -418,6 +460,61 @@ def folders(c):
     return out + [t['path'] for t in trees.found['trees'] if t['path'] not in out]
 
 
+def open_claude(sid, path, *args):
+    """Start Claude in a new herdr workspace. Returns its pane, or None and what went wrong, with the workspace closed again."""
+    code, out = herdr('workspace', 'create', '--cwd', path, '--label', os.path.basename(path), '--no-focus')
+    if code:
+        return None, out[:300]
+    r = json.loads(out)['result']
+    pane, ws = r['root_pane']['pane_id'], r['workspace']['workspace_id']
+    code, out = herdr('agent', 'start', 'st-' + sid[:8], '--kind', 'claude', '--pane', pane, '--timeout', '30000', '--', *args, '--dangerously-skip-permissions', timeout=40)
+    if code:
+        herdr('workspace', 'close', ws)
+        return None, 'It did not start. ' + out[:250]
+    return pane, None
+
+
+def home_of(p):
+    """The folder a session was started in. Claude only finds a session again from there, and names its log folder after it."""
+    want = os.path.basename(os.path.dirname(p))
+    with open(p, encoding='utf-8', errors='replace') as h:
+        for l in h:
+            for v in re.findall(r'"cwd":"((?:[^"\\]|\\.)*)"', l):
+                v = json.loads('"' + v + '"')
+                if re.sub(r'[^A-Za-z0-9]', '-', v) == want:
+                    return v
+    return None
+
+
+opening = threading.Lock()
+
+
+def reopen(sid):
+    """Bring a session that is not in herdr back there with its whole conversation. Returns the agent, or None and why not."""
+    with opening:                                    # two quick messages must not open it twice
+        a = herdr_agents().get(sid)
+        if a:
+            return a, None
+        p = path_of(sid) if ID.match(sid) else None
+        if not p:
+            return None, 'It has no log to reopen it from.'
+        if sid in holders(procs()).values():
+            return None, 'It is running outside herdr. Type to it there, or quit it there and send this again.'
+        cwd = home_of(p)
+        if not cwd or not os.path.isdir(cwd):
+            return None, 'The folder it worked in is gone%s, so it cannot be reopened.' % (': ' + cwd if cwd else '')
+        pane, err = open_claude(sid, cwd, '--resume', sid)
+        cache[0] = 0
+        if err:
+            return None, err
+        for _ in range(20):
+            a = herdr_agents().get(sid)
+            if a:
+                return a, None
+            time.sleep(.25)
+        return None, 'It opened in herdr but is not ready yet. Look at it there.'
+
+
 def start_agent(d):
     """Open a herdr workspace, start Claude in it and give it its first message. Undone if it does not start."""
     c, text, where, model = conf(), str(d.get('text', '')).strip(), d.get('dir'), d.get('model')
@@ -426,16 +523,9 @@ def start_agent(d):
     if where not in folders(c) or d.get('project') not in [p['name'] for p in c['projects']] or model not in ('', 'opus', 'sonnet', 'haiku', 'fable'):
         return 400, {'error': 'Unknown folder, station or model'}
     sid, path = str(uuid.uuid4()), os.path.expanduser(where)
-    code, out = herdr('workspace', 'create', '--cwd', path, '--label', os.path.basename(path), '--no-focus')
-    if code:
-        return 502, {'error': out[:300]}
-    r = json.loads(out)['result']
-    pane, ws = r['root_pane']['pane_id'], r['workspace']['workspace_id']
-    args = ['--session-id', sid, '--no-chrome', '--dangerously-skip-permissions'] + (['--model', model] if model else [])
-    code, out = herdr('agent', 'start', 'st-' + sid[:8], '--kind', 'claude', '--pane', pane, '--timeout', '30000', '--', *args, timeout=40)
-    if code:
-        herdr('workspace', 'close', ws)
-        return 502, {'error': 'It did not start. ' + out[:250]}
+    pane, err = open_claude(sid, path, '--session-id', sid, '--no-chrome', *(['--model', model] if model else []))
+    if err:
+        return 502, {'error': err}
     edit_conf(lambda c: c['moves'].update({sid: d['project']}))
     code, out = herdr('agent', 'prompt', pane, ' ' + text if text[0] == '-' else text)
     for _ in range(40):                      # the log appears once the first message is really in
@@ -569,12 +659,12 @@ def state():
             hs, err = herdr_agents(), None
         except Exception as e:
             hs, err = {}, str(e)
-        seen = {sid: a for sid, a in hs.items()}
+        seen, running = {sid: a for sid, a in hs.items()}, set(holders(procs()).values())
         for p in glob.glob(os.path.join(ROOT, '*', '*.jsonl')):
             sid = os.path.basename(p)[:-6]
             paths.setdefault(sid, p)
             if sid not in seen and now - os.path.getmtime(p) < 900 and os.path.getmtime(p) > gone.get(sid, 0) + 10:
-                seen[sid] = None                 # running outside herdr: can be watched, not messaged
+                seen[sid] = None                 # not in herdr: can be watched, and a message reopens it unless it runs elsewhere
         for sid, a in seen.items():
             p = path_of(sid)
             if not p and not a:
@@ -608,7 +698,7 @@ def state():
             out.append({'id': sid, 'title': title, 'project': proj, 'repo': repo, 'cwd': cwd, 'status': st, 'stop': 'ask' if st == 'blocked' else t.get('stop', 'done'),
                         'aside': c['aside'].get(sid, 0) >= t['at'] > 0,
                         't': t if busy else None, 'at': t['at'], 'stage': stage(t) if busy else None, 'doing': t.get('doing', '') if busy else '', 'line': t['line'],
-                        'can': bool(a), 'pane': a and a['pane_id'], 'subs': ss})
+                        'can': bool(a), 'away': not a and sid in running, 'pane': a and a['pane_id'], 'subs': ss})
         ids = {a['id']: a['title'] for a in out}
         by_name = {k: sid for sid, a in hs.items() for k in (a.get('name'), a.get('pane_id'), a.get('terminal_id'), a.get('terminal_title_stripped')) if k}
         for a in out:                                # what each one is at right now, for the drones to fly to
@@ -711,6 +801,10 @@ class H(BaseHTTPRequestHandler):
                     edit_conf(lambda c: c['aside'].update({sid: time.time()}) if d.get('on') else c['aside'].pop(sid, None))
                 return self.reply(200, {'ok': True})
             a = herdr_agents().get(d.get('id'))      # looked up fresh, so a reused pane never gets someone else's message
+            if not a and self.path == '/say' and str(d.get('text', '')).strip():
+                a, err = reopen(str(d.get('id', '')))
+                if err:
+                    return self.reply(409, {'error': err})
             if not a:
                 return self.reply(409, {'error': 'This agent is not open in herdr, so it cannot be messaged.'})
             if self.path == '/key':                  # answers a question on screen; refused unless one is showing

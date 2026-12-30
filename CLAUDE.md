@@ -8,6 +8,7 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B server.py            # http://127.0.0.1:8795, standard library only, no build step
     python3 -B test_trees.py        # closes worktrees in a throwaway home folder, checks no work is lost
     python3 -B test_aim.py          # which object a tool call is about
+    python3 -B test_panes.py        # which session a herdr pane holds
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
 
 Started by hand; there is no service. Restart it after changing a `.py` file. HTML and JS are read fresh on each load.
@@ -48,6 +49,9 @@ keep it that way, with no extra file reads and no model calls. If nothing is nam
 
 - Bind to 127.0.0.1 only. Every POST checks the Host, the Origin and the `X-Station` header. Keep the strict CSP.
 - Look an agent up in herdr again right before acting on it, so a reused pane never gets another agent's message.
+- A pane's session comes from the Claude process running in it (`in_pane`), not from herdr's `agent_session`: an agent that runs
+  `claude --resume <another session> -p` overwrites that, which once showed one agent as two and got the real one deorbited.
+- A message to an agent that is closed in herdr reopens it there with `--resume`. Never do that while another process has the session open.
 - Closing a worktree keeps its branch, moves files git does not have to `kept/`, and refuses if anything uses the folder.
   Check again on the server at the moment of closing. New rules in `trees.py` need a case in `test_trees.py`.
 - Test on throwaway agents and repos that you create and remove. Never message, end or close the user's own.

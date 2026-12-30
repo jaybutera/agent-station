@@ -167,8 +167,8 @@ function head(){const a=agent();if(!a)return;const s=sel.sub&&a.subs.find(s=>s.i
  $('tt').textContent=s?s.title:a.title;const w=a.status=='working';
  $('ts').textContent=(s?'Subagent of '+a.title+(s.live?', '+(s.doing||'thinking'):', finished'):(w?(a.doing||'thinking'):a.status=='blocked'?'asking you something':WHY[a.stop]+', '+(ago(a.at)=='now'?'just now':ago(a.at)+' ago')));
  const o=`<option value="">Main log</option>`+a.subs.map(s=>`<option value="${esc(s.id)}">${s.live?'Running: ':'Subagent: '}${esc(s.title)}</option>`).join('');if($('subs').dataset.h!=o){$('subs').innerHTML=o;$('subs').dataset.h=o}$('subs').value=sel.sub||'';$('subs').hidden=!a.subs.length;const v='<option value="">Not in the game</option>'+st.projects.map(p=>`<option>${esc(p.name)}</option>`).join('');if($('mv').dataset.h!=v){$('mv').innerHTML=v;$('mv').dataset.h=v}if(document.activeElement!=$('mv'))$('mv').value=a.project||'';$('as').textContent=a.aside?'Bring back':'Set aside';$('as').disabled=w;
- const t=$('to');$('msg').disabled=$('f').lastChild.disabled=!a.can;$('hd').disabled=$('off').disabled=!a.can;
- if(!sel.err){t.className='';t.textContent=!a.can?'This session is not open in herdr, so you can read it here but not message it.':sel.sub?'Goes to its lead, "'+cut(a.title,50)+'", marked for this subagent.':'';t.hidden=!t.textContent}
+ const t=$('to');$('msg').disabled=$('f').lastChild.disabled=!!a.away;$('hd').disabled=$('off').disabled=!a.can;
+ if(!sel.err){t.className='';t.textContent=a.away?'This session is running outside herdr, so type to it there.':!a.can?'This session is closed in herdr. Sending a message reopens it there, which takes a few seconds.':sel.sub?'Goes to its lead, "'+cut(a.title,50)+'", marked for this subagent.':'';t.hidden=!t.textContent}
  $('ask').hidden=a.status!='blocked'||!!sel.sub;if(!$('ask').hidden)screen()}
 const table=t=>{const r=t.trim().split('\n').filter(l=>!/^\|[\s:|-]+\|?$/.test(l)||/[^\s:|-]/.test(l)).map(l=>l.replace(/^\||\|\s*$/g,'').split('|'));return'<table>'+r.filter(c=>c.some(x=>x.trim())).map(c=>'<tr>'+c.map(x=>`<td>${x.trim()}</td>`).join('')+'</tr>').join('')+'</table>'};
 /* the question an agent has on its screen, and the keys to answer it */
@@ -187,7 +187,7 @@ const flat=s=>s.replace(/\s+/g,' ').trim();
 async function tailLog(){const me=sel;if(me&&!$('ask').hidden)screen();if(!me||me.to==null)return;try{const r=await get(url(me)+'&after='+me.to);if(sel!=me)return;me.to=r.to;if(!r.e.length)return;$('log').querySelector('.none')?.remove();
  for(const e of r.e)if(e.k=='you')for(const w of $('log').querySelectorAll('.wait'))if(flat(w.dataset.t)==flat(e.s)){w.remove();break}
  add(r.e.map(line).join(''))}catch{}}
-async function send(){const me=sel,a=agent(),raw=$('msg').value.trim();if(!raw||!a?.can)return;const s=me.sub&&a.subs.find(s=>s.id==me.sub),text=s?`For your subagent "${s.title}": ${raw}`:raw;
+async function send(){const me=sel,a=agent(),raw=$('msg').value.trim();if(!raw||!a||a.away)return;const s=me.sub&&a.subs.find(s=>s.id==me.sub),text=s?`For your subagent "${s.title}": ${raw}`:raw;
  const w=document.createElement('div');w.className='you wait';w.textContent=text;w.dataset.t=text;$('log').append(w);$('log').scrollTop=1e9;$('msg').value='';grow();me.err=false;
  try{await post('/say',{id:me.id,text});if(me.sub&&sel==me){me.err=true;$('to').hidden=false;$('to').className='';$('to').textContent='Sent to its lead. Open the main log to see the reply.';w.classList.remove('wait')}}
  catch(e){w.remove();if(sel==me){if(!$('msg').value)$('msg').value=raw;me.err=true;$('to').hidden=false;$('to').className='bad';$('to').textContent='Not sent. '+e.message}else drafts[key(me)]=raw}}
