@@ -57,11 +57,11 @@ function build(){
    Order: work that could be lost, then other unmerged work, then the rest. By size inside each, so ships do not swap places at every commit */
 const parked=()=>{const r=(st.projects.find(p=>p.name==here)?.repos||[]).map(x=>x.split('/').pop());return(st.facts.trees||[]).filter(t=>r.includes(t.repo)).sort((a,b)=>rank(a)-rank(b)||b.kb-a.kb)};
 const rank=t=>t.state=='work'?t.local||t.edits?0:1:2+['use','new','done'].indexOf(t.state),onShip=t=>Math.max(0,t.n-(pend.get(t.path)||0)),holdsText=t=>[t.n&&`${num(t.n,'commit')} not in master${t.local?t.local==t.n?', only on this Mac':`, ${t.local} only on this Mac`:''}`,t.edits&&num(t.edits,'uncommitted file')].filter(Boolean).join('<br>')||{use:'All in master, something still points at it',new:'Touched today, nothing unmerged',done:'Finished, all in master'}[t.state]||'';
-const shipL=t=>1.6+Math.min(3.4,Math.sqrt(t.kb/1e6)*1.45),LOOSE=tint('#ff4d5e'),LOCAL=tint('#ff8a3c');
+const shipL=t=>1.6+Math.min(3.4,Math.sqrt(t.kb/1e6)*1.45),LOOSE=tint('#ff4d5e'),LOCAL='#ff7a2a';
 function shipAt(k,t,p){const L=shipL(t),done=t.state=='done',n=onShip(t),rows=Math.max(2,Math.floor((L-.2)/.62)),up=p.y+.55;
  k.box(done?M.mid:M.hull,1.5,1.1,L,p.x,p.y,p.z).box(M.dark,2.7,.35,L*.5,p.x,p.y-.2,p.z-L*.15).cyl(M.dark,.45,.7,p.x,p.y,p.z-L/2-.3,.36,12,Math.PI/2).box(t.use?tint(color).g:lampOff,.8,.2,.08,p.x,p.y+.2,p.z+L/2+.04);
- for(let i=0;i<Math.min(n,72);i++){const c=i%3,r=(i/3|0)%rows,y=i/(3*rows)|0;k.box((i<n-(t.n-t.local)?LOCAL:tint(color)).p,.54,.5,.54,p.x+(c-1)*.6,up+.27+y*.54,p.z-L/2+.45+r*.62)}
- if(t.edits){k.cyl(M.dark,.07,1.9,p.x+1.15,p.y+.8,p.z+L/2-.3).add(LOOSE.g,new T.SphereGeometry(.34,12,8),p.x+1.15,p.y+1.9,p.z+L/2-.3);for(let i=0;i<Math.min(t.edits,12);i++)k.box(LOOSE.p,.4,.3,.4,p.x-.9+(i%4)*.6,.8,p.z+L/2+.65+(i/4|0)*.55,i*1.3)}}
+ for(let i=0;i<Math.min(n,72);i++){const c=i%3,r=(i/3|0)%rows,y=i/(3*rows)|0;crate(k,i<n-(t.n-t.local)?LOCAL:color,.57,.5,.58,p.x+(c-1)*.6,up+.26+y*.52,p.z-L/2+.45+r*.62,i)}
+ if(t.edits){k.cyl(M.dark,.07,1.9,p.x+1.15,p.y+.8,p.z+L/2-.3).add(LOOSE.g,new T.SphereGeometry(.34,12,8),p.x+1.15,p.y+1.9,p.z+L/2-.3);for(let i=0;i<Math.min(t.edits,12);i++)crate(k,'#ff4d5e',.44,.36,.44,p.x-.9+(i%4)*.62,.86,p.z+L/2+.7+(i/4|0)*.6,i,i*1.3+.4,i%3==1?.35:0)}}
 const berth=(i,n)=>{const c=Math.max(19,Math.ceil(n/3));return V(-11+(i%c)*80/(c-1),1.7,47+(i/c|0)*6.8)};
 /* counts that change while you watch */
 function refresh(){const w=st.work[here],F=st.facts;(part.hours||[]).forEach((b,i)=>{const m=w?.hours[i]||0;b.material=hourMat[m?m<8?1:m<30?2:3:0]});
@@ -79,7 +79,7 @@ function refresh(){const w=st.work[here],F=st.facts;(part.hours||[]).forEach((b,
   if(!part.dl)part.dl=tag('',()=>view.d<190?{p:V(0,8,28),h:`One dish per market agent, lit while it works`}:null)}}
 function spinSats(dt){for(const s of sats){if(!calm)s.a+=dt*.035;s.g.position.set(Math.cos(s.a)*s.r,s.y,Math.sin(s.a)*s.r*.6);s.g.rotation.y=-s.a}}
 const freighter=n=>{const k=new Kit,h=tint(color);k.box(M.dark,1.6,1.4,17,0,0,0).box(M.hull,5,3.4,4,0,.6,9).box(M.win,4,.4,.1,0,1.3,11.05).box(M.mid,5,3,3,0,0,-9);for(const s of[-1,1])k.cyl(M.dark,1.1,1.8,s*1.4,0,-11,.8,18,Math.PI/2).cyl(h.g,.7,.12,s*1.4,0,-11.95,.7,18,Math.PI/2);
- for(let i=0;i<Math.min(n,96);i++){const s=i%2?1:-1,z=5.6-((i>>1)%6)*2.3,y=-.6+(i/12|0)*1.5;k.box(i%5?h.p:M.mid,1.9,1.35,2.1,s*1.85,y,z)}return k.out()};
+ for(let i=0;i<Math.min(n,96);i++){const s=i%2?1:-1,z=5.6-((i>>1)%6)*2.3,y=-.6+(i/12|0)*1.5;crate(k,i%5?color:'#b9b2a4',1.9,1.4,2.2,s*1.85,y,z,i)}return k.out()};
 /* flights: a shuttle brings each finished backtest, a cargo ship leaves on each push */
 function fly(o){const g=o.big?freighter(o.n):shipGeo(color);world.add(g);g.visible=false;flights.push({g,t:-(o.delay||0),leave:!!o.leave,big:o.big,wait:o.wait||.5,pad:o.pad,dir:V(o.big?.12:.35,.2,o.big?1:-1).normalize()})}
 function ships(dt){for(const f of[...flights]){f.t+=dt;if(f.t<0)continue;f.g.visible=true;const s=f.big?1:.85,land=f.leave?1:Math.min(f.t/5,1),u=Math.max(f.t-(f.leave?f.wait:5+f.wait),0),d=land<1?1500*Math.pow(1-land,5):u*u*u*(f.big?1.1:2.6);f.g.position.copy(f.pad).addScaledVector(f.dir,d);f.g.position.y+=Math.min(d*.7,9);f.g.lookAt(f.g.position.clone().addScaledVector(f.dir,land<1?-1:1));f.g.scale.set(s,s,s*(land<1?1+18*Math.pow(1-land,4):1+Math.min(u*u*.14,9)));if(u>9){wipe(f.g);flights.splice(flights.indexOf(f),1)}}}
@@ -108,7 +108,7 @@ function place(o,d){if(!o)return null;if(o.kind=='tree')return sig.docked?.get(o
  if(o.kind=='cut'){const i=st.facts.videos?.cuts.indexOf(o.id)??-1;return kind!='youtube'||i<0||i>27?null:V(-19.5+(i%14)*3,2.2,25.5+(i/14|0)*5)}
  return kind!='research'?null:o.kind=='towers'?V(-11,6.5,28):o.kind=='yard'?V(34,3,28):o.kind=='cargo'?V(66,4,30):null}
 /* ---------- a commit: the agent that made it fetches a crate from the workshop and loads it on the worktree's ship, or on the cargo ship if it was made in a main folder ---------- */
-const crateGeo=()=>new Kit().box(LOCAL.p,1.3,1.1,1.3,0,0,0).box(M.dark,1.36,.14,1.36,0,0,0).box(M.sig,.3,.12,1.34,0,.3,0).out();
+const crateGeo=()=>crate(new Kit,LOCAL,1.4,1.2,1.4,0,0,0).box(M.dark,.12,.5,.12,0,.8,0).out();
 const dest=h=>h.key=='cargo'?part.ship?V(66,7,30):null:sig.docked?.get(h.key)?.clone().add(V(0,1.4,0))||null;
 function newCommits(){for(const c of st.commits||[]){if(known.has(c.id))continue;known.add(c.id);const r=(st.projects.find(p=>p.name==here)?.repos||[]).map(x=>x.split('/').pop());if(first||calm||jump||!r.includes(c.repo)||kind!='research')continue;
   const key=c.main?'cargo':c.path;if(!c.main&&!sig.docked?.has(key))continue;pend.set(key,(pend.get(key)||0)+1);hauls.push({key,s:c.s,by:c.by,d:null,pos:V(36,12,0),step:0,wait:0,t:0})}}

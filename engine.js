@@ -9,7 +9,7 @@ rn.setPixelRatio(Math.min(devicePixelRatio,1.5)); rn.shadowMap.enabled=true; rn.
 const sc=new T.Scene(); sc.background=new T.Color(0x010101);
 const cam=new T.PerspectiveCamera(34,1,2,6000), SUN=V(-.62,.55,-.42).normalize();
 const sun=new T.DirectionalLight(0xfff1dc,2.7); sun.position.copy(SUN).multiplyScalar(170); sun.castShadow=true;
-sun.shadow.mapSize.set(4096,4096); Object.assign(sun.shadow.camera,{left:-125,right:125,top:95,bottom:-95,near:10,far:380}); sun.shadow.bias=-.0006; sun.shadow.normalBias=.06;
+sun.shadow.mapSize.set(4096,4096); Object.assign(sun.shadow.camera,{left:-125,right:125,top:95,bottom:-95,near:10,far:380}); sun.shadow.bias=-.0001; sun.shadow.normalBias=.04;
 sc.add(sun,new T.HemisphereLight(0x4a5568,0x9a4a26,.42));
 const rt=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:4});
 const comp=new T.EffectComposer(rn,rt); comp.addPass(new T.RenderPass(sc,cam));
@@ -59,6 +59,22 @@ class Kit{constructor(){this.m=new Map}
  out(){const o=new T.Group;for(const[mat,l]of this.m){const g=T.BufferGeometryUtils.mergeBufferGeometries(l),e=new T.Mesh(g,mat);e.castShadow=!mat.isMeshBasicMaterial;e.receiveShadow=true;o.add(e)}return o}}
 const truss=(k,x,z,l,alongX)=>{const n=Math.round(l/3.4);for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])alongX?k.box(M.mid,l,.28,.28,x,-1.2+a*.9,z+b*.9):k.box(M.mid,.28,.28,l,x+b*.9,-1.2+a*.9,z);
  for(let i=0;i<n;i++){const p=-l/2+(i+.5)*l/n;alongX?k.box(M.dark,.16,2.6,.16,x+p,-1.2,z+.9,0,0,i%2?.8:-.8).box(M.dark,.16,.16,2,x+p,-.3,z):k.box(M.dark,.16,2.6,.16,x+.9,-1.2,z+p,0,i%2?.8:-.8).box(M.dark,2,.16,.16,x,-.3,z+p)}};
+
+/* cargo: a ribbed steel panel set back inside a frame, worn a little, with a stencilled label. The same drawing gives colour and depth */
+const panel=(()=>{const N=256,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return[c,c.getContext('2d')]},[a,g]=mk(),[b,h]=mk();
+ g.fillStyle='#d9d9d9';g.fillRect(0,0,N,N);h.fillStyle='#888';h.fillRect(0,0,N,N);
+ for(let i=0;i<8;i++){const x=i*32;for(const[c,lo,hi]of[[g,'#8f8f8f','#fff'],[h,'#000','#fff']]){const q=c.createLinearGradient(x,0,x+32,0);q.addColorStop(0,lo);q.addColorStop(.3,hi);q.addColorStop(.7,hi);q.addColorStop(1,lo);c.fillStyle=q;c.fillRect(x,0,32,N)}}
+ const s=g.createLinearGradient(0,0,0,N);s.addColorStop(0,'rgba(255,255,255,.12)');s.addColorStop(.55,'rgba(0,0,0,0)');s.addColorStop(1,'rgba(20,12,8,.5)');g.fillStyle=s;g.fillRect(0,0,N,N);
+ g.fillStyle='#f4efe2';g.fillRect(34,40,88,58);h.fillStyle='#ccc';h.fillRect(34,40,88,58);g.fillStyle='#2a2724';g.fillRect(43,50,46,9);g.fillRect(43,66,68,5);g.fillRect(43,77,56,5);
+ for(let i=0;i<9;i++){g.fillStyle=i%2?'#2a2724':'#f4efe2';g.beginPath();g.moveTo(i*32-30,226);g.lineTo(i*32+2,226);g.lineTo(i*32-16,246);g.lineTo(i*32-48,246);g.fill()}
+ for(let i=0;i<70;i++){g.fillStyle=`rgba(45,28,18,${R()*.35})`;g.fillRect(R()*N,R()*N,1+R()*3,4+R()*34)}
+ return[a,b].map((c,i)=>{const t=new T.CanvasTexture(c);if(!i)t.encoding=T.sRGBEncoding;t.anisotropy=8;return t})})();
+const crates={},crateMat=c=>crates[c]||(crates[c]=(()=>{const m=(k,x)=>{const s=std(c,.55,.35,x&&panel[0]);s.color.lerp(new T.Color(.2,.2,.2),.12).multiplyScalar(k);if(x){s.bumpMap=panel[1];s.bumpScale=.02}return s};return{body:[m(.78,1),m(.62,1),m(.92,1)],frame:m(.3)}})());
+/* one crate with its centre at x,y,z. n picks its shade, so neighbours can be told apart */
+function crate(k,c,w,h,d,x,y,z,n=0,ry=0,rx=0){const m=crateMat(c),e=Math.min(w,h,d)*.13,at=new T.Euler(rx,ry,0),put=(mat,a,b,l,u,v,o)=>{const p=V(u,v,o).applyEuler(at);k.box(mat,a,b,l,x+p.x,y+p.y,z+p.z,ry,rx)};
+ put(m.body[(n*7+(n>>2))%3],w-e*.7,h-e*.7,d-e*.7,0,0,0);
+ for(const s of[-1,1]){for(const t of[-1,1])put(m.frame,e,h,e,s*(w-e)/2,0,t*(d-e)/2);
+  for(const t of[-1,1]){put(m.frame,e,e,d-2*e,s*(w-e)/2,t*(h-e)/2,0);put(m.frame,w-2*e,e,e,0,t*(h-e)/2,s*(d-e)/2)}}return k}
 
 /* ---------- block geometry ---------- */
 function shape(t,c){
