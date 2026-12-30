@@ -1,0 +1,292 @@
+/* The live station. Everything on screen comes from /state and /log; if it has no real source, it is not drawn. */
+const get=async u=>{const r=await fetch(u),j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j};
+const post=async(u,d)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Station':'1'},body:JSON.stringify(d)}),j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j};
+const mem=(k,d)=>{try{return JSON.parse(localStorage.getItem('station-'+k))??d}catch{return d}},keep=(k,v)=>{try{localStorage.setItem('station-'+k,JSON.stringify(v))}catch{}};
+const ago=t=>{const m=(Date.now()/1000-t)/60;return m<1?'now':m<60?(m|0)+'m':m<1440?(m/60|0)+'h':(m/1440|0)+'d'},cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+
+
+const WHY={ask:'asked you something',cut:'stopped before finishing',done:'finished its turn'};
+const HUE={rust:'#7fdcff',ocean:'#ffd27a',giant:'#7ff0d0',ice:'#ff9a6b',moss:'#e8b7ff',ash:'#9fd0ff'},IDLE={ask:'#ff8a3c',cut:'#ff5d6c',done:'#8f8a80'};
+let ship=null,back=null,st={agents:[],projects:[],facts:{},work:{}},here=null,sel=null,first=true,pinned=new Set;
+const dying=[];const world=new T.Group;sc.add(world);
+const drones=new Map,hits=[],tags=[],flights=[],decks=[],sats=[];
+const mine=()=>st.agents.filter(a=>a.project==here),busy=a=>a.status=='working',look4=a=>pinned.has(a.id)||busy(a)||a.status=='blocked'||(!a.aside&&Date.now()/1000-a.at<86400*$('win').value);
+const waiting=p=>st.agents.filter(a=>a.project&&(!p||a.project==p)&&!busy(a)&&look4(a)&&!a.aside);
+const act=async(u,d)=>{try{await post(u,d);await poll()}catch(e){$('err').textContent=e.message}};
+const hit=(w,h,d,data)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d));m.visible=false;m.userData=data;hits.push(m);return m};
+const tag=(cls,fn)=>{const e=document.createElement('div');e.className='tag '+cls;$('tags').append(e);const t={e,fn};tags.push(t);return t};
+const untag=t=>{t.e.remove();tags.splice(tags.indexOf(t),1)},wipe=g=>{g.parent?.remove(g);g.traverse(o=>{o.geometry?.dispose();const i=hits.indexOf(o);if(i>=0)hits.splice(i,1)})};
+const put=(g,x,y,z)=>{g.position.set(x,y,z);world.add(g);return g};
+
+/* ---------- a station. Nothing here is decoration: each part is a count or a state from /state ---------- */
+const plat=(k,x,z,w,d,h)=>{k.box(M.dark,w,.9,d,x,0,z).box(M.hull,w-.8,.25,d-.8,x,.5,z).box(M.dark,w*.5,1.4,d*.5,x,-1.1,z);for(const s of[-1,1])k.box(h.g,w-.4,.1,.1,x,.3,z+s*(d/2+.02)).box(h.g,.1,.1,d-.4,x+s*(w/2+.02),.3,z)};
+const lampOff=std('#2b3236',.5,.2),hourMat=[lampOff,glow('#ffd9a0',.35),glow('#ffd9a0',.9),glow('#ffd9a0',1.9)];
+const bowl=c=>{const m=std(c,.5,.15);m.side=T.DoubleSide;return m},DISH=bowl('#d6d1c6'),dim=(c=>k=>c[k]||(c[k]=std('#'+new T.Color(k).multiplyScalar(.5).getHexString(),.6,.15)))({}),lit=(c=>k=>c[k]||(c[k]=bowl(k)))({});
+let part={},sig={},color='#7fdcff',kind='plain';
+const deck=(t,key,x,z,label)=>{const m={key,open:0,...shape(t,color)};if(!m.roof.children.length)m.roof=null;m.pos=V(x,0,z);put(m.g,x,0,z);const h=hit(12,8,12,{deck:m});h.position.y=3;m.g.add(h);decks.push(m);tag('',()=>view.d<150?{p:V(x,9.4,z),h:label}:null);return m};
+function build(){
+ for(const t of[...tags])untag(t);for(const c of[...world.children])wipe(c);drones.clear();dying.length=decks.length=flights.length=sats.length=hits.length=0;part={};sig={};follow=null;
+ const p=st.projects.find(p=>p.name==here);kind=p.kind;color=HUE[p.planet]||HUE.rust;setPlanet(p.planet);const h=tint(color),k=new Kit;
+ truss(k,0,0,124,true);truss(k,0,14,30,false);
+ k.box(M.hull,12,5,12,0,1.5,0).box(M.mid,8,4,8,0,5.5,0).cyl(M.hull,3.2,3,0,9,0,2.6,24).cyl(M.win,3.05,.4,0,9.2,0,3.05,24).cyl(M.dark,.2,7,0,13.5,0).box(M.dark,3,2,24,0,-.6,-13);
+ k.cyl(M.mid,2.6,5,0,2,-27,2.6,24,Math.PI/2).add(M.dark,new T.TorusGeometry(14,.9,10,72),0,2,-27);for(let i=0;i<4;i++)k.box(M.mid,26,.7,.7,0,2,-27,0,0,i*Math.PI/4);
+ /* the ring is a clock: 24 lamps, now at the top, going back clockwise */
+ part.hours=[];for(let i=0;i<24;i++){const a=Math.PI/2+i/24*6.2832,b=new T.Mesh(new T.BoxGeometry(3,2,3.2),lampOff);b.rotation.z=a+Math.PI/2;b.castShadow=true;put(b,Math.cos(a)*14,2+Math.sin(a)*14,-27);part.hours.push(b)}
+ /* idle racks, one for each way of stopping */
+ [['ask','Waiting for your answer'],['cut','Stopped before finishing'],['done','Finished']].forEach(([key,label],i)=>{const x=-19-17*i;plat(k,x,0,13,13,tint(IDLE[key]));const m={key,pos:V(x,0,0)};decks.push(m);const b=hit(13,2,13,{deck:m});put(b,x,.5,0);tag('',()=>{const n=mine().filter(a=>look4(a)&&!busy(a)&&a.stop==key).length;return{p:V(x,i==1?10:5,-6),h:view.d<150||n&&key!='done'?`${label} <b>${n}</b>`:''}})});
+ deck('dock','read',19,0,'Reading');deck('shop','write',36,0,'Thinking and writing');deck('gate','run',53,0,'Running commands');
+ if(kind=='research'){plat(k,-6+0,28,34,14,h);truss(k,-6,20,6,false);plat(k,34,28,40,15,h);k.box(M.dark,8,.8,2,12.5,-.2,28);
+  part.towers=[...Array(8)].map((_,i)=>{const x=-18.5+(i%4)*5,z=24.8+(i/4|0)*6,b=new Kit,l=new Kit,o=new Kit;b.cyl(M.dark,1.9,1.2,x,1.2,z);for(let j=0;j<4;j++){b.cyl(M.mid,1.55,.45,x,2.2+j*1.15,z);l.cyl(h.g,1.35,.7,x,2.75+j*1.15,z);o.cyl(lampOff,1.35,.7,x,2.75+j*1.15,z)}b.cyl(M.hull,1.85,1.1,x,7.2,z,1.2);world.add(b.out());const r={l:l.out(),o:o.out()};world.add(r.l,r.o);return r});
+  tag('',()=>{const b=st.facts.backtests;return b?{p:V(-11,9.4,28),h:`Backtest towers <b>${b.running.length}</b> of ${b.slots} running${b.queued?`<em>${b.queued} queued</em>`:!b.running.length&&view.d<190?', last run '+ago(b.last)+' ago':''}`}:null});
+  tag('',()=>{const b=st.facts.backtests;if(!b)return null;const f=b.week.filter(j=>!j.ok).length;return{p:V(34,6.6,28),h:`Backtests this week <b>${b.week.length}</b>`+(view.d<150?`, ${b.week.filter(j=>j.r>0).length} made money, ${f} failed to run`:'')}});
+  tag('',()=>{const c=st.facts.code;return c?{p:V(66,8,24),h:c.loaded?`<button data-cargo="1">Cargo ship loading <b>${c.loaded}</b> unpushed commits</button>`:'Cargo dock, everything is pushed'}:null});plat(k,66,28,14,24,h);truss(k,57,28,6,true)}
+ if((st.projects.find(p=>p.name==here).repos||[]).length){plat(k,29,54,88,22,h);truss(k,12,41,12,false);truss(k,46,40,10,false);
+  const name=(cls,f)=>tag(cls,()=>{const t=f(),p=t&&treePos(t.path);return p?{p:p.add(V(0,2.2,0)),h:`${esc(t.branch||t.name)}<small>${{work:'unfinished work',use:'in use',new:'touched today',done:'finished'}[t.state]||''}, ${gb(t.kb)}</small>`}:null});name('shp',()=>hover);name('shp',()=>ship&&ship.path!=hover?.path&&parked().find(t=>t.path==ship.path));
+  tag('',()=>{const l=parked();return l.length?{p:V(29,6,50),h:`<button data-yard="1">Hangar, <b>${l.length}</b> worktrees, ${gb(l.reduce((s,t)=>s+t.kb,0))}</button>`}:null})}
+ if(kind=='youtube'){plat(k,0,28,46,14,h);
+  tag('',()=>{const v=st.facts.videos;return v?{p:V(0,6.5,26),h:`Finished cuts <b>${v.cuts.length}</b>`}:null})}
+ if(kind=='market')plat(k,0,28,46,14,h);
+ world.add(k.out());tag('sec',()=>view.d>70?{p:V(0,20,0),h:`<b style="color:${color}">${esc(here)}</b>`}:null);
+ refresh()}
+
+/* one parked ship per open worktree. Longer means more disk. Orange holds unfinished work, lit is in use, grey is finished */
+const parked=()=>{const r=(st.projects.find(p=>p.name==here)?.repos||[]).map(x=>x.split('/').pop());return(st.facts.trees||[]).filter(t=>r.includes(t.repo)).sort((a,b)=>'work use new done'.indexOf(a.state)-'work use new done'.indexOf(b.state)||b.kb-a.kb)};
+const berth=(i,n)=>{const c=Math.max(19,Math.ceil(n/3));return V(-11+(i%c)*80/(c-1),1.7,47+(i/c|0)*6.8)};
+/* counts that change while you watch */
+function refresh(){const w=st.work[here],F=st.facts;(part.hours||[]).forEach((b,i)=>{const m=w?.hours[i]||0;b.material=hourMat[m?m<8?1:m<30?2:3:0]});
+ if(kind=='research'&&F.backtests){const b=F.backtests;part.towers.forEach((t,i)=>{t.l.visible=i<b.running.length;t.o.visible=!t.l.visible});
+  const s=b.week.map(j=>j.id).join()+'|'+b.queued;if(sig.yard!=s){const old=sig.ids;if(old)b.week.filter(j=>!old.has(j.id)).slice(0,3).forEach((_,i)=>fly({small:true,pad:V(34,6,28),wait:3,delay:i*2}));sig.ids=new Set(b.week.map(j=>j.id));sig.yard=s;
+   if(part.yard)wipe(part.yard);const k=new Kit;b.week.slice().reverse().slice(0,168).forEach((j,i)=>{const c=i%14,r=(i/14|0)%4,y=i/56|0;k.box(!j.ok?dim('#ff5d6c'):j.r>0?dim(color):M.mid,2.3,1.5,2.7,34-17.5+c*2.7,1.4+y*1.55,28-5+r*3.3)});
+   for(let i=0;i<Math.min(b.queued,12);i++)k.box(tint('#ff8a3c').p,1.6,1.3,1.6,-1.5+(i%3)*2.4,1.3+(i/12|0)*1.4,23.5+(i/3|0)*2.4);part.yard=k.out();world.add(part.yard)}}
+ if(kind=='research'&&F.code){const c=F.code;if(sig.push&&sig.push!=c.last)fly({big:true,n:c.sent,pad:V(66,3.4,30),leave:true});sig.push=c.last;if(sig.load!=c.loaded){sig.load=c.loaded;if(part.ship)wipe(part.ship);part.ship=freighter(c.loaded);put(part.ship,66,3.4,30)}}
+ {const l=parked(),s=l.map(t=>t.path+t.state).join();if(sig.trees!=s){const now=new Set(l.map(t=>t.path));if(sig.docked)[...sig.docked].filter(([p])=>!now.has(p)).slice(0,6).forEach(([,p],i)=>fly({leave:true,pad:p,delay:i*.7}));sig.docked=new Map(l.map((t,i)=>[t.path,berth(i,l.length)]));sig.trees=s;if(part.hangar)wipe(part.hangar);const k=new Kit;
+  l.forEach((t,i)=>{const p=berth(i,l.length),L=1.6+Math.min(3.4,Math.sqrt(t.kb/1e6)*1.45),c=t.state=='work'?tint('#ff8a3c'):t.state=='done'?null:tint(color);k.box(c?M.hull:M.mid,1.5,1.1,L,p.x,p.y,p.z).box(M.dark,2.7,.35,L*.5,p.x,p.y-.2,p.z-L*.15).box(c?c.p:M.mid,1.54,.4,L*.45,p.x,p.y+.45,p.z).cyl(M.dark,.45,.7,p.x,p.y,p.z-L/2-.3,.36,12,Math.PI/2).box(c?c.g:lampOff,.8,.16,.08,p.x,p.y+.2,p.z+L/2+.04)});part.hangar=new T.Group;part.hangar.add(k.out());world.add(part.hangar);l.forEach((t,i)=>{const p=berth(i,l.length),h=hit(Math.min(3.9,80/Math.max(18,Math.ceil(l.length/3)-1)-.2),1.5,Math.max(4.4,1.6+Math.min(3.4,Math.sqrt(t.kb/1e6)*1.45)+1),{tree:t});h.position.copy(p);part.hangar.add(h)})}}
+ if(kind=='youtube'&&F.videos){const s=F.videos.cuts.join(),v=F.videos.public;if(sig.cuts!=s){sig.cuts=s;if(part.cuts)wipe(part.cuts);const k=new Kit;F.videos.cuts.slice(0,28).forEach((n,i)=>{const x=-19.5+(i%14)*3,z=25.5+(i/14|0)*5;k.box(M.mid,2.3,.5,3.8,x,.9,z).cyl(tint(color).p,.85,2.6,x,2.1,z,.85,16,Math.PI/2).cyl(M.hull,.85,.8,x,2.1,z+1.7,.3,16,Math.PI/2)});part.cuts=k.out();world.add(part.cuts)}
+  const q=v.map(x=>x.id+x.views).join();if(sig.v!=q){if(sig.vn&&v.length>sig.vn)fly({pad:V(0,6,28),leave:true});sig.v=q;sig.vn=v.length;for(const s of sats){wipe(s.g);untag(s.tag)}sats.length=0;
+   v.forEach((x,i)=>{const k=new Kit,h=tint(color),r=.9+Math.min(2.6,Math.log10(1+x.views)*.8);k.box(M.hull,1.8,1.8,2.6,0,0,0).box(M.solar,7,.1,1.8,5,0,0).box(M.solar,7,.1,1.8,-5,0,0).cyl(M.hull,.3,.9,0,1.3,0).add(DISH,new T.SphereGeometry(r*1.3,24,10,0,6.29,0,1.05),0,1.5+r*1.3,0,Math.PI).add(h.g,new T.SphereGeometry(.28,10,8),0,1.5+r*1.3,0);const g=k.out();world.add(g);const o={g,a:i/v.length*6.283,r:44+i*4,y:20+i*3};o.tag=tag('',()=>({p:g.position.clone().add(V(0,3.5,0)),h:`${esc(cut(x.title.replace(/\s*\([^)]*\)\s*$/,''),view.d<150?60:26))} <b>${x.views}</b> ${x.views==1?'view':'views'}`}));sats.push(o)})}}
+ if(kind=='market'){const a=mine().filter(look4),s=a.map(x=>x.id+busy(x)).join();if(sig.dish!=s){sig.dish=s;if(part.dish)wipe(part.dish);const k=new Kit;a.slice(0,14).forEach((x,i)=>{const X=-19+i*6.4%44,z=28;k.cyl(M.mid,.5,4,X,2.6,z).add(busy(x)?lit(color):DISH,new T.SphereGeometry(2.8,28,12,0,6.29,0,1.05),X,6.5,z-1.6,Math.PI-.6).cyl(M.dark,.09,2,X,5.7,z-1,.09,6,-.6).add(busy(x)?tint(color).g:lampOff,new T.SphereGeometry(.32,12,8),X,6.5,z-1.6)});part.dish=k.out();world.add(part.dish)}
+  if(!part.dl)part.dl=tag('',()=>view.d<190?{p:V(0,8,28),h:`One dish per market agent, lit while it works`}:null)}}
+function spinSats(dt){for(const s of sats){if(!calm)s.a+=dt*.035;s.g.position.set(Math.cos(s.a)*s.r,s.y,Math.sin(s.a)*s.r*.6);s.g.rotation.y=-s.a}}
+const freighter=n=>{const k=new Kit,h=tint(color);k.box(M.dark,1.6,1.4,17,0,0,0).box(M.hull,5,3.4,4,0,.6,9).box(M.win,4,.4,.1,0,1.3,11.05).box(M.mid,5,3,3,0,0,-9);for(const s of[-1,1])k.cyl(M.dark,1.1,1.8,s*1.4,0,-11,.8,18,Math.PI/2).cyl(h.g,.7,.12,s*1.4,0,-11.95,.7,18,Math.PI/2);
+ for(let i=0;i<Math.min(n,48);i++){const s=i%2?1:-1,z=5.6-((i>>1)%6)*2.3,y=-.6+(i/12|0)*1.5;k.box(i%5?h.p:M.mid,1.9,1.35,2.1,s*1.85,y,z)}return k.out()};
+/* flights: a shuttle brings each finished backtest, a cargo ship leaves on each push */
+function fly(o){const g=o.big?freighter(o.n):shipGeo(color);world.add(g);g.visible=false;flights.push({g,t:-(o.delay||0),leave:!!o.leave,big:o.big,wait:o.wait||.5,pad:o.pad,dir:V(o.big?.12:.35,.2,o.big?1:-1).normalize()})}
+function ships(dt){for(const f of[...flights]){f.t+=dt;if(f.t<0)continue;f.g.visible=true;const s=f.big?1:.85,land=f.leave?1:Math.min(f.t/5,1),u=Math.max(f.t-(f.leave?f.wait:5+f.wait),0),d=land<1?1500*Math.pow(1-land,5):u*u*u*(f.big?1.1:2.6);f.g.position.copy(f.pad).addScaledVector(f.dir,d);f.g.position.y+=Math.min(d*.7,9);f.g.lookAt(f.g.position.clone().addScaledVector(f.dir,land<1?-1:1));f.g.scale.set(s,s,s*(land<1?1+18*Math.pow(1-land,4):1+Math.min(u*u*.14,9)));if(u>9){wipe(f.g);flights.splice(flights.indexOf(f),1)}}}
+
+/* ---------- drones: big ones are agents, small ones are subagents ---------- */
+function sync(){if(!st.projects.length)return;
+ if(!here||!st.projects.some(p=>p.name==here)){const w=mem('here');here=st.projects.some(p=>p.name==w)?w:st.projects[0].name;build()}
+ if(sel&&!agent()){const o=st.agents.find(a=>a.pane&&a.pane==sel.pane);if(o){sel=null;drafts[o.id]=$('msg').value;$('msg').value='';return choose(o.id)}}
+ const live=new Map;for(const a of mine())if(look4(a)){live.set(a.id,{a,key:busy(a)?a.stage||'write':a.stop,name:a.title});for(const s of a.subs)if(s.live)live.set(a.id+'/'+s.id,{a,s,key:s.stage||'write',name:s.title})}
+ for(const[id,d]of drones)if(!live.has(id)){untag(d.tag);const a=id.split('/')[0];/* only an agent that really ended in herdr burns; one that is merely hidden or renamed does not */
+  if(d.pane&&!st.error&&!st.agents.some(x=>x.id==a||x.pane==d.pane))deorbit(d);else wipe(d.g);if(follow==d)follow=null;drones.delete(id)}
+ for(const[id,x]of live){let d=drones.get(id);if(!d){d={id,seed:R()*9,pos:V(R()*6-3,12,R()*6-3)};d.g=droneGeo(color,!x.s);if(x.s)d.g.scale.setScalar(.8);d.g.add(hit(3,3,3,{drone:d}));world.add(d.g);d.beam=new T.Mesh(new T.CylinderGeometry(.05,.05,3,6),tint(color).g);d.beam.position.y=2.6;d.g.add(d.beam);
+   d.tag=tag('ag',()=>{const s=sel&&key(sel)==d.id;return s||view.d<58||(d.busy&&view.d<160)?{p:d.g.position.clone().add(V(0,d.busy?4.4:1.6,0)),h:esc(cut(d.name,s?60:28))}:null});drones.set(id,d);if(first)d.snap=true}
+  d.key=x.key;d.name=x.name;d.pane=x.a.pane;d.busy=busy(x.a);d.beam.visible=d.busy}
+ const n={};for(const d of drones.values())d.n=n[d.key]=(n[d.key]??-1)+1;
+ refresh();const g=st.agents.filter(a=>a.project),w=waiting();$('s1').innerHTML=`<b>${g.filter(busy).length}</b> working`;$('ops').innerHTML=`Operations${w.length?` <b>${w.length} idle</b>`:''}`;$('where').textContent=here;$('err').textContent=st.error||'';
+ rows();head();const wt=st.facts.trees||[],ww=wt.filter(t=>t.state=='work').length;$('bw').innerHTML=`Worktrees${ww?` <b>${ww} unfinished</b>`:''}`;if(!$('board').hidden)drawBoard();if(!$('map').hidden)drawMap();first=false}
+const spot=d=>{const n=d.n,p=decks.find(m=>m.key==d.key).pos;return d.key=='write'?V(p.x-2.7+(n%3)*2.7,1.75+(n/6|0)*4,p.z-1.3+((n/3|0)%2)*2.6):d.key in IDLE?V(p.x-4.8+(n%5)*2.4,1.5+(n/25|0)*2,p.z+4.8-((n/5|0)%5)*2.4):V(p.x-4.4+(n%5)*2.2,2,p.z+4.2+(n/5|0)*2.2)};
+function flyDrones(dt,t){for(const d of drones.values()){const to=spot(d);if(d.snap){d.pos.copy(to);d.snap=false}const v=to.sub(d.pos),l=v.length();if(l>.05){d.pos.addScaledVector(v.clone().normalize(),Math.min(l,dt*Math.min(12,1+l*1.4)));if(l>9&&d.pos.y<13)d.pos.y+=dt*8}
+ d.g.position.copy(d.pos);if(!calm&&d.busy)d.g.position.y+=Math.sin(t*1.8+d.seed)*.12;const r=l>.6?Math.atan2(v.x,v.z):d.key=='write'?Math.PI:d.busy?Math.sin(t*.6+d.seed)*.6:0;let e=r-d.g.rotation.y;e=Math.atan2(Math.sin(e),Math.cos(e));d.g.rotation.y+=e*Math.min(1,dt*4)}}
+
+/* ---------- deorbit: an agent that has ended powers off, falls away from the station and burns up over the planet ---------- */
+const fire=(c,o)=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(2.2),transparent:true,opacity:o,blending:T.AdditiveBlending,depthWrite:false});
+const wideView=()=>{const v=back&&back.here==here&&back.d>70?back:OVER();return v};
+function deorbit(d){const i=hits.findIndex(h=>h.userData.drone==d);if(i>=0)hits.splice(i,1);if(calm)return wipe(d.g);
+ /* it lands where the pulled-back camera will see open planet, below the station */
+ const v=wideView(),c=new T.PerspectiveCamera(cam.fov,cam.aspect,1,9000),k=Math.cos(v.pit)*v.d;c.position.set(v.x+Math.sin(v.yaw)*k,v.y+Math.sin(v.pit)*v.d,v.z+Math.cos(v.yaw)*k);c.lookAt(v.x,v.y,v.z);c.updateMatrixWorld();
+ const side=d.pos.x<8?-1:1,r=new T.Raycaster;r.setFromCamera(new T.Vector2(!wide()?R()*.6-.3:side<0?-.7+R()*.08:.72+R()*.06,wide()?-.36-R()*.16:-.6),c);const far=r.intersectObject(planet)[0]?.distance||900,to=r.ray.at(Math.min(620,far*.94),V(0,0,0)),a=d.pos.clone();
+ d.beam.visible=false;const head=new T.Mesh(new T.SphereGeometry(1,16,12),fire('#ffb066',0)),trail=new T.Mesh(new T.ConeGeometry(1,1,14,1,true).translate(0,.5,0),fire('#ff6a1e',0));world.add(head,trail);
+ dying.push({d,t:0,a,b:a.clone().add(V(side*26,14,30)),to,head,trail,was:a.clone()})}
+function burn(dt){for(const x of[...dying]){x.t+=dt;const g=x.d.g,u=Math.min(1,Math.max(0,(x.t-.6)/4.3)),e=u*u*(1.6-.6*u),q=1-e,p=V(0,0,0).addScaledVector(x.a,q*q).addScaledVector(x.b,2*q*e).addScaledVector(x.to,e*e);
+  p.y+=Math.min(x.t,.6)*2.4*(1-e);const v=p.clone().sub(x.was);x.was.copy(p);g.position.copy(p);g.rotation.x+=dt*(.25+u*5);g.rotation.z+=dt*(.15+u*3);
+  const s=cam.position.distanceTo(p)/90,h=Math.min(1,Math.max(0,(u-.34)/.3)),end=Math.max(0,x.t-4.95),fl=.85+Math.sin(x.t*47)*.15;g.scale.setScalar(end?.001:Math.max(1,s*.8));
+  x.head.position.copy(p);x.head.scale.setScalar(s*(end?.9+end*5:.25+h*.65)*fl);x.head.material.opacity=end?Math.max(0,1-end/.7):h;
+  x.trail.position.copy(p);if(v.lengthSq()>1e-6)x.trail.quaternion.setFromUnitVectors(V(0,1,0),v.normalize().negate());x.trail.scale.set(s*.7*h+.001,s*(2+h*17)*(1+end*.5)+.001,s*.7*h+.001);x.trail.material.opacity=end?Math.max(0,.6-end):h*.6*fl;
+  if(end>.75){wipe(g);for(const m of[x.head,x.trail]){wipe(m);m.material.dispose()}dying.splice(dying.indexOf(x),1)}}}
+
+/* ---------- warp between stations ---------- */
+let jump=null;const wc=$('warp'),wx=wc.getContext('2d'),rays=[...Array(260)].map(()=>[R()*6.283,.05+R()*.95,.5+R()]);
+function warp(name){if(name==here||jump)return;shutShip();map(false);board(false);yard(false);follow=null;if(calm){here=name;keep('here',name);build();first=true;sync();overview();Object.assign(view,goal);if(sel)look(key(sel));return}jump={t:0,to:name};overview();goal.d=900}
+function streaks(dt){if(!jump)return;const j=jump;j.t+=dt;if(j.t>1.5&&!j.done){j.done=true;here=j.to;keep('here',here);build();first=true;sync();overview();Object.assign(view,goal,{d:1300})}
+ const T0=j.t,p=T0<1.5?Math.min(1,T0/1.1):Math.max(0,1-(T0-1.7)/1.1);cv.style.opacity=T0<1.5?1-Math.max(0,(T0-.7)/.7):Math.min(1,(T0-1.6)/.8);const W=wc.width=innerWidth,H=wc.height=innerHeight,m=Math.hypot(W,H)/2;wx.translate(W/2,H/2);wx.lineCap='round';
+ for(const r of rays){const k=(r[1]+T0*r[2]*.9)%1,a=k*k*m,b=a*(1+p*p*1.1)+2;wx.strokeStyle=`rgba(236,240,255,${p*k*.8})`;wx.lineWidth=.6+k*1.6;wx.beginPath();wx.moveTo(Math.cos(r[0])*a,Math.sin(r[0])*a);wx.lineTo(Math.cos(r[0])*b,Math.sin(r[0])*b);wx.stroke()}
+ if(T0>2.9){jump=null;wx.setTransform(1,0,0,1,0,0);wx.clearRect(0,0,W,H);cv.style.opacity=1;if(sel)look(key(sel))}}
+const look=id=>{if(jump)return;const d=drones.get(id)||drones.get(id.split('/')[0]);if(d){follow=d;goal.d=Math.min(goal.d,34);goal.pit=.72}};
+
+/* ---------- left: who is at this station ---------- */
+let rowsHtml='';const byAge=(a,b)=>b.at-a.at;
+const row=(id,cls,dot,name,r)=>`<button class="a ${cls} ${sel&&key(sel)==id?'on':''}" data-id="${esc(id)}"><i class="dot" style="background:${dot}"></i><span>${esc(name)}</span><small>${r}</small></button>`,LIVE='#8dffb0';
+function rows(){const q=$('q').value.trim().toLowerCase();let h='';
+ if(q){const l=st.agents.filter(a=>(a.title+' '+(a.project||'')+' '+a.repo).toLowerCase().includes(q)).sort(byAge);h=l.map(a=>row(a.id,'',busy(a)?LIVE:IDLE[a.stop],a.title,a.project?ago(a.at):'not in game')).join('')||'<p>No agent matches that.</p>'}
+ else{const l=mine(),v=l.filter(look4).sort(byAge),sec=(t,as)=>as.length?`<h3>${t}<b>${as.length}</b></h3>`+as.map(a=>row(a.id,'',busy(a)?LIVE:IDLE[a.stop],a.title,busy(a)?'':ago(a.at))+a.subs.filter(s=>s.live).map(s=>row(a.id+'/'+s.id,'sub',LIVE,s.title,'subagent')).join('')).join(''):'';
+  h=sec('Working',v.filter(busy))+['ask','cut','done'].map(k=>sec({ask:'Waiting for your answer',cut:'Stopped before finishing',done:'Finished'}[k],v.filter(a=>!busy(a)&&a.stop==k))).join('');
+  const r=l.length-v.length;h+=`<p>${v.length?'':'No recent agents here. '}${r?r+' older or set aside. Search finds them.':''}</p>`}
+ if(h!=rowsHtml)$('rows').innerHTML=rowsHtml=h}
+
+/* ---------- operations: what is idle everywhere, and what could be put back to work ---------- */
+let boardHtml='';const hm=m=>m<60?m+'m':(m/60|0)+'h '+m%60+'m';
+function board(on){$('board').hidden=!on;$('ops').setAttribute('aria-pressed',on);if(on){map(false);yard(false);boardHtml='';drawBoard()}}
+function drawBoard(){const P=st.projects,g=st.agents.filter(a=>a.project),w=waiting().sort(byAge),b=st.facts.backtests,hrs=[...Array(24)].map((_,i)=>P.map(p=>[p,st.work[p.name]?.hours[i]||0])),mx=Math.max(20,...hrs.map(h=>h.reduce((s,x)=>s+x[1],0))),sum=k=>P.reduce((s,p)=>s+(st.work[p.name]?.[k]||0),0),now=new Date().getHours();
+ const col=(k,t,d)=>{const l=w.filter(a=>a.stop==k);return`<div class="col"><h3 style="color:${IDLE[k]=='#8f8a80'?'var(--ink)':IDLE[k]}">${t} <b>${l.length}</b></h3><p>${d}</p>${l.map(a=>`<article><button class="open" data-id="${a.id}"><b>${esc(a.title)}</b><small>${esc(a.project)}, ${ago(a.at)=='now'?'just now':ago(a.at)+' ago'}</small><span>${esc(lastBit(a.line))}</span></button><div class="xs"><button class="x" data-aside="${a.id}">Set aside</button>${a.can?`<button class="x" data-off="${a.id}">Deorbit</button>`:''}</div></article>`).join('')||'<p>Nothing here.</p>'}</div>`};
+ const h=`<div class="nums"><div><b>${g.filter(busy).length}</b>${g.filter(busy).length==1?'agent':'agents'} working, ${w.length} idle</div><div><b>${hm(sum('today'))}</b>of agent activity today, ${hm(sum('yesterday'))} yesterday</div>${b?`<div><b>${b.running.length} of ${b.slots}</b>backtest slots in use${b.running.length?'':', last run '+ago(b.last)+' ago'}</div>`:''}</div>
+ <div class="day" role="img" aria-label="Agent activity by hour over the last 24 hours">${hrs.map((h,i)=>`<div title="${h.reduce((s,x)=>s+x[1],0)} active agent-minutes">${h.map(([p,m])=>m?`<i style="height:${m/mx*100}%;background:${HUE[p.planet]}"></i>`:'').join('')}<small>${i%4?'':i?((now-i+24)%24)+':00':'now'}</small></div>`).reverse().join('')}</div><p class="key">Active agent-minutes in each of the last 24 hours. ${P.map(p=>`<i style="background:${HUE[p.planet]}"></i>${esc(p.name)}`).join(' ')}</p>
+ <div class="cols">${col('ask','Waiting for your answer','They ended on a question.')}${col('cut','Stopped before finishing','Interrupted or restarted partway through.')}${col('done','Finished','Ready for the next job, or to be set aside.')}</div>`;
+ if(h!=boardHtml){const s=$('board').scrollTop;$('board').innerHTML=boardHtml=h;$('board').scrollTop=s}}
+const lastBit=s=>{s=s.replace(/[*`#]/g,'').replace(/\s+/g,' ').trim();if(s.length<150)return s;const c=s.slice(-150);return'…'+c.slice(c.indexOf(' '))};
+
+/* ---------- star map ---------- */
+let mapHtml='';function map(on){$('map').hidden=!on;$('bm').setAttribute('aria-pressed',on);if(on){board(false);yard(false);mapHtml='';drawMap()}}
+const GLOBE={rust:'#c9713a,#4a1c0c',ocean:'#5fb4d8,#0b2c44',giant:'#e8cfa2,#7a5230',ice:'#e8f4f8,#5b7c8c',moss:'#8fb06a,#20341a',ash:'#c7602c,#1d1b1d'};
+function drawMap(){const P=st.projects,n=P.length,h=P.map((p,i)=>{const a=st.agents.filter(a=>a.project==p.name),w=waiting(p.name),q=w.filter(a=>a.stop!='done').length,wk=a.filter(busy).length;return`<button class="world" data-warp="${esc(p.name)}" style="left:${n<2?50:14+72*i/(n-1)}%;top:${[56,34,60,30][i%4]}%"><i style="background:radial-gradient(circle at 30% 25%,${GLOBE[p.planet]} 75%)"></i><b>${esc(p.name)}</b><small>${wk} working, ${w.length} idle</small>${q?`<em>${q} could use you</em>`:''}${p.name==here?'<small>You are here</small>':''}</button>`}).join('')+`<svg viewBox="0 0 100 100" preserveAspectRatio="none">${P.slice(1).map((_,i)=>`<path vector-effect="non-scaling-stroke" d="M${14+72*i/(n-1)} ${[56,34,60,30][i%4]}L${14+72*(i+1)/(n-1)} ${[56,34,60,30][(i+1)%4]}"/>`).join('')}</svg>`;if(h!=mapHtml)$('stars').innerHTML=mapHtml=h}
+/* ---------- right: one agent's terminal ---------- */
+const key=s=>s.id+(s.sub?'/'+s.sub:''),agent=()=>sel&&st.agents.find(a=>a.id==sel.id),drafts={};
+function choose(id,far){const[a,sub]=id.split('/');if(!st.agents.some(x=>x.id==a))return;if(sel)drafts[key(sel)]=$('msg').value;
+ const x=st.agents.find(x=>x.id==a);mark();sel={id:a,sub,pane:x.pane,from:0,to:null,};pinned.add(a);board(false);map(false);yard(false);if(x.project&&x.project!=here){if(!far)warp(x.project)}
+ shutShip();$('term').hidden=false;$('list').classList.remove('open');$('log').innerHTML='<p>Loading the log</p>';$('msg').value=drafts[id]||'';grow();sync();look(id)
+ load(sel);if(wide())$('msg').focus({preventScroll:true})}
+function head(){const a=agent();if(!a)return;const s=sel.sub&&a.subs.find(s=>s.id==sel.sub);
+ $('tt').textContent=s?s.title:a.title;const w=a.status=='working';
+ $('ts').textContent=(s?'Subagent of '+a.title+(s.live?', '+(s.doing||'thinking'):', finished'):(w?(a.doing||'thinking'):a.status=='blocked'?'asking you something':WHY[a.stop]+', '+(ago(a.at)=='now'?'just now':ago(a.at)+' ago')));
+ const o=`<option value="">Main log</option>`+a.subs.map(s=>`<option value="${esc(s.id)}">${s.live?'Running: ':'Subagent: '}${esc(s.title)}</option>`).join('');if($('subs').dataset.h!=o){$('subs').innerHTML=o;$('subs').dataset.h=o}$('subs').value=sel.sub||'';$('subs').hidden=!a.subs.length;const v='<option value="">Not in the game</option>'+st.projects.map(p=>`<option>${esc(p.name)}</option>`).join('');if($('mv').dataset.h!=v){$('mv').innerHTML=v;$('mv').dataset.h=v}if(document.activeElement!=$('mv'))$('mv').value=a.project||'';$('as').textContent=a.aside?'Bring back':'Set aside';$('as').disabled=w;
+ const t=$('to');$('msg').disabled=$('f').lastChild.disabled=!a.can;$('hd').disabled=$('off').disabled=!a.can;
+ if(!sel.err){t.className='';t.textContent=!a.can?'This session is not open in herdr, so you can read it here but not message it.':sel.sub?'Goes to its lead, "'+cut(a.title,50)+'", marked for this subagent.':'';t.hidden=!t.textContent}
+ $('ask').hidden=a.status!='blocked'||!!sel.sub;if(!$('ask').hidden)screen()}
+const table=t=>{const r=t.trim().split('\n').filter(l=>!/^\|[\s:|-]+\|?$/.test(l)||/[^\s:|-]/.test(l)).map(l=>l.replace(/^\||\|\s*$/g,'').split('|'));return'<table>'+r.filter(c=>c.some(x=>x.trim())).map(c=>'<tr>'+c.map(x=>`<td>${x.trim()}</td>`).join('')+'</tr>').join('')+'</table>'};
+/* the question an agent has on its screen, and the keys to answer it */
+const lastPart=t=>{const l=t.replace(/[─━]{20,}/g,'\u0000').split('\u0000').pop().replace(/^\s*\n/,'').trimEnd();return l.trim()?l:t.trim()};
+async function screen(){const me=sel;try{const r=await get('/screen?id='+me.id);if(sel!=me)return;if(!r.asking)return $('ask').hidden=true;const t=lastPart(r.text);if($('at').textContent!=t)$('at').textContent=t}catch{}}
+$('ask').onclick=async e=>{const k=e.target.dataset.k;if(!k)return;const me=sel;try{await post('/key',{id:me.id,key:k})}catch{}setTimeout(()=>sel==me&&screen(),250)};
+const md=s=>esc(s).replace(/(?:^\|.*(?:\n|$)){2,}/gm,table).replace(/```[^\n]*\n([\s\S]*?)```/g,'<pre>$1</pre>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/^#{1,4} (.+)$/gm,'<b>$1</b>').replace(/\[([^\]\n]+)\]\((https?:&#47;&#47;|https?:\/\/)([^)\s]+)\)/g,'$1 ($2$3)');
+const line=e=>e.k=='sys'||e.k=='cmd'?`<details class="out"><summary>└ system: ${esc(cut(e.s.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(),150))}</summary><pre>${esc(e.s)}</pre></details>`:e.k=='you'?`<div class="you">${esc(cut(e.s,6000))}</div>`:e.k=='say'?`<div class="say">${md(e.s)}</div>`:e.k=='think'?`<div class="think">${esc(e.s)}</div>`:
+ e.k=='tool'?`<details class="tool"><summary>● <b>${esc(e.n)}</b> ${esc(e.s.replace(/\s+/g,' '))}</summary><pre>${esc(e.f)}</pre></details>`:
+ `<details class="out ${e.e?'bad':''}"><summary>└ ${esc(cut((e.s.split('\n').find(l=>l.trim())||'Done, no output').trim(),160))}${e.s.split('\n').length>1?' (+'+(e.s.split('\n').length-1)+' lines)':''}</summary><pre>${esc(e.s)}</pre></details>`;
+const add=h=>{const l=$('log'),end=l.scrollHeight-l.scrollTop-l.clientHeight<60,w=l.querySelector('.wait');w?w.insertAdjacentHTML('beforebegin',h):l.insertAdjacentHTML('beforeend',h);if(end)l.scrollTop=l.scrollHeight};
+const url=s=>'/log?id='+s.id+(s.sub?'&sub='+s.sub:'');
+async function load(me){try{const r=await get(url(me));if(sel!=me)return;me.from=r.from;me.to=r.to;$('log').innerHTML=(r.from>0?'<button id="more">Load earlier</button>':'')+(r.e.map(line).join('')||'<p class="none">Nothing said yet. Send it a first message.</p>');$('log').scrollTop=1e9}catch(e){if(sel==me)$('log').innerHTML=`<p class="bad">${esc(e.message)}</p>`}}
+async function more(){const me=sel,l=$('log'),b=$('more');b.disabled=true;try{const r=await get(url(me)+'&before='+me.from);if(sel!=me)return;const h=l.scrollHeight;me.from=r.from;b.remove();l.insertAdjacentHTML('afterbegin',(r.from>0?'<button id="more">Load earlier</button>':'')+r.e.map(line).join(''));l.scrollTop+=l.scrollHeight-h}catch{b.disabled=false}}
+const flat=s=>s.replace(/\s+/g,' ').trim();
+async function tailLog(){const me=sel;if(me&&!$('ask').hidden)screen();if(!me||me.to==null)return;try{const r=await get(url(me)+'&after='+me.to);if(sel!=me)return;me.to=r.to;if(!r.e.length)return;$('log').querySelector('.none')?.remove();
+ for(const e of r.e)if(e.k=='you')for(const w of $('log').querySelectorAll('.wait'))if(flat(w.dataset.t)==flat(e.s)){w.remove();break}
+ add(r.e.map(line).join(''))}catch{}}
+async function send(){const me=sel,a=agent(),raw=$('msg').value.trim();if(!raw||!a?.can)return;const s=me.sub&&a.subs.find(s=>s.id==me.sub),text=s?`For your subagent "${s.title}": ${raw}`:raw;
+ const w=document.createElement('div');w.className='you wait';w.textContent=text;w.dataset.t=text;$('log').append(w);$('log').scrollTop=1e9;$('msg').value='';grow();me.err=false;
+ try{await post('/say',{id:me.id,text});if(me.sub&&sel==me){me.err=true;$('to').hidden=false;$('to').className='';$('to').textContent='Sent to its lead. Open the main log to see the reply.';w.classList.remove('wait')}}
+ catch(e){w.remove();if(sel==me){if(!$('msg').value)$('msg').value=raw;me.err=true;$('to').hidden=false;$('to').className='bad';$('to').textContent='Not sent. '+e.message}else drafts[key(me)]=raw}}
+const grow=()=>{const m=$('msg');m.style.height='auto';m.style.height=Math.min(m.scrollHeight+2,180)+'px'};
+$('f').onsubmit=e=>{e.preventDefault();send()};$('msg').oninput=()=>{grow();if(sel?.err){sel.err=false;head()}};
+$('msg').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+const closeTerm=()=>{if(!sel)return;drafts[key(sel)]=$('msg').value;sel=null;follow=null;$('term').hidden=true;rows()};
+$('cl').onclick=()=>{closeTerm();leave()};
+$('mv').onchange=async e=>{const id=sel.id,to=e.target.value||null;await act('/move',{id,project:to});if(sel?.id==id)look(id)};
+$('as').onclick=()=>act('/aside',{id:sel.id,on:!agent().aside});
+$('off').onclick=()=>askOff(sel.id);
+$('hd').onclick=()=>post('/focus',{id:sel.id}).catch(e=>{sel.err=true;$('to').hidden=false;$('to').className='bad';$('to').textContent=e.message});
+$('subs').onchange=e=>choose(sel.id+(e.target.value?'/'+e.target.value:''));
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(b.id=='more')more();if(d.id)choose(d.id);if(d.cargo)openCargo();if(d.yard)yard(true);if(d.shut)askShut(d.shut);if(d.reread)loadYard(1);if(d.here)openNew(d.here);if(d.retire)retire();if(d.ship)openShip(d.ship);if(d.off)askOff(d.off);if(d.aside)act('/aside',{id:d.aside,on:true});if(d.warp){if(d.warp==here)map(false);else{if(sel)$('cl').click();warp(d.warp)}}});
+$('q').oninput=rows;$('win').value=mem('win','7');$('win').onchange=()=>{keep('win',$('win').value);sync()};$('bl').onclick=()=>$('list').classList.toggle('open');
+/* ---------- starting an agent ---------- */
+const sheet=(id,on)=>{$(id).hidden=!on};
+function openNew(dir,text){sheet('cargo',false);board(false);map(false);yard(false);const p=st.projects.find(p=>p.name==here),f=[...new Set([...(p.dirs||[]),...st.folders])];$('nt').textContent='New agent at '+here;$('nd').innerHTML=f.map(d=>`<option>${esc(d)}</option>`).join('');$('nd').value=mem('dir-'+here,f[0]);if(!$('nd').value)$('nd').value=f[0];
+ if(dir){if(![...$('nd').options].some(o=>o.value==dir))$('nd').add(new Option(dir));$('nd').value=dir}if(text){$('nx').value=text;$('nk').value=''}$('nk').hidden=$('nkl').hidden=p.kind!='research';if(p.kind!='research')$('nk').value='';$('nm').value=mem('model','');$('ne').textContent='';sheet('new',true);$('nx').focus();if(text){$('nx').setSelectionRange(0,0);$('nx').scrollTop=0}}
+$('new').onsubmit=async e=>{e.preventDefault();const text=$('nx').value.trim(),go=$('ng');if(!text)return $('nx').focus();const d={project:here,dir:$('nd').value,model:$('nm').value,text:($('nk').value+' '+text).trim()};keep('dir-'+here,d.dir);keep('model',d.model);
+ go.disabled=true;$('ne').className='';$('ne').textContent='Starting. This takes a few seconds.';try{const r=await post('/start',d);$('nx').value='';$('nk').value='';sheet('new',false);for(let i=0;i<8&&!st.agents.some(a=>a.id==r.id);i++){await poll();await new Promise(r=>setTimeout(r,400))}choose(r.id)}catch(x){$('ne').className='bad';$('ne').textContent=x.message}go.disabled=false};
+$('nw').onclick=()=>openNew();$('nc').onclick=()=>sheet('new',false);$('nx').onkeydown=e=>{if(e.key=='Enter'&&(e.metaKey||e.ctrlKey))$('new').requestSubmit()};
+/* what the cargo ship is carrying */
+function openCargo(){const c=st.facts.code;if(!c)return;$('cb').innerHTML=c.branches.map(b=>`<tr><td><b>${esc(b.branch)}</b><small>${esc(b.repo)}, ${esc(b.dir)}</small></td><td>${b.n}</td><td>${ago(b.at)}</td></tr>`).join('');$('co').textContent=c.other?c.other+' more unpushed commits sit on local branches with no worktree. They are not on the ship.':'';sheet('new',false);sheet('cargo',true)}
+$('cx').onclick=()=>sheet('cargo',false);
+/* ---------- worktrees: work that never reached master, and folders that can go ---------- */
+let yd=null,yardHtml='',shutting=[],confirmed=null;const gb=k=>k<1e3?k+' KB':k<1e6?(k/1e3|0)+' MB':(k/1e6).toFixed(1)+' GB',num=(n,w)=>n+' '+w+(n==1?'':'s'),freeKb=t=>Math.max(0,t.kb-t.ownkb);
+function yard(on){$('yard').hidden=!on;$('bw').setAttribute('aria-pressed',on);if(on){board(false);map(false);yardHtml='';drawYard();loadYard()}}
+async function loadYard(now){try{yd=await get('/trees'+(now?'?now=1':''));drawYard();if(yd.busy&&!$('yard').hidden)setTimeout(loadYard,1500)}catch(e){$('err').textContent=e.message}}
+const treeRow=t=>{const a=st.agents.find(a=>a.id==t.agent),bits=[];
+ if(t.ncommits)bits.push(`<details data-k="c${esc(t.path)}"><summary><em>${num(t.ncommits,'commit')} not in ${esc(t.base)}</em>${t.nlocal?t.nlocal==t.ncommits?', only on this Mac':`, ${t.nlocal} only on this Mac`:', pushed to GitHub'}</summary><ul>${t.commits.map(c=>`<li>${esc(c.s)}</li>`).join('')}${t.ncommits>t.commits.length?`<li>and ${t.ncommits-t.commits.length} more</li>`:''}</ul></details>`);
+ if(t.nedits)bits.push(`<details data-k="e${esc(t.path)}"><summary><em>${num(t.nedits,'file')} not committed</em></summary><ul>${t.edits.map(e=>`<li>${esc(e.f)} (${e.c})</li>`).join('')}${t.nedits>t.edits.length?`<li>and ${t.nedits-t.edits.length} more</li>`:''}</ul></details>`);
+ if(!t.main&&t.holds.length)bits.push(`<small>${t.holds.map(esc).join('. ')}</small>`);if(t.state=='new')bits.push('<small>Touched in the last day</small>');
+ if(!bits.length)bits.push(t.main?'':`Everything is in ${esc(t.base)}`);
+ return`<div class="tr"><div>${t.main?`<b>${esc(t.branch||'No branch')}</b>`:`<button class="nm" data-ship="${esc(t.path)}">${esc(t.branch||'No branch')}</button>`}<small>${esc(t.path)}</small></div><div>${bits.join('')}<small>Last touched ${ago(Math.max(t.at,t.agentAt))=='now'?'just now':ago(Math.max(t.at,t.agentAt))+' ago'}</small></div><div class="sz">${gb(t.kb)}</div><div class="do">${a?`<button data-id="${a.id}" title="${esc(a.title)}">Open its agent</button>`:t.state=='work'?`<button data-here="${esc(t.path)}">New agent here</button>`:''}${t.main?'':`<button data-shut="${esc(t.path)}" ${t.holds.length?'disabled title="Still in use"':''}>Close</button>`}</div></div>`};
+function drawYard(){if($('yard').hidden)return;if(!yd||!yd.at){$('yard').innerHTML='<p>Reading your worktrees. This takes about ten seconds.</p>';return}
+ const T=yd.trees,by=k=>T.filter(t=>t.state==k).sort((a,b)=>b.kb-a.kb),w=by('work').sort((a,b)=>b.nlocal+b.nedits-a.nlocal-a.nedits||b.ncommits-a.ncommits),d=by('done'),u=[...by('use'),...by('new')],m=by('main').filter(t=>t.nedits||t.ncommits),own=T.filter(t=>!t.main),sum=(l,f)=>l.reduce((s,t)=>s+f(t),0),k=yd.kept||[];
+ const h=`<div class="nums"><div><b>${own.length}</b>worktrees, using ${gb(sum(own,t=>t.kb))}</div><div><b>${w.length}</b>hold work that is not in master</div><div><b>${gb(sum(d,freeKb))}</b>can be freed now, from ${num(d.length,'finished worktree')}</div></div>
+ <h3>Work that is not in master <b>${w.length}</b></h3><p>Work that exists only on this Mac comes first. Closing one keeps its branch.</p>${w.map(treeRow).join('')||'<p>Nothing.</p>'}
+ <h3>Finished <b>${d.length}</b>${d.length>1?`<button data-shut="*">Close all ${d.length}</button>`:''}</h3><p>Everything in these is committed and in master, nothing is using them, and they have not been touched for a day.</p>${d.map(treeRow).join('')||'<p>Nothing.</p>'}
+ <h3>In use <b>${u.length}</b></h3><p>Nothing unfinished in these, but something still depends on them or they are new.</p>${u.map(treeRow).join('')||'<p>Nothing.</p>'}
+ ${m.length?`<h3>Main folders with loose work <b>${m.length}</b></h3><p>These are your repos themselves, so they cannot be closed.</p>${m.map(treeRow).join('')}`:''}
+ ${k.length?`<h3>Files kept from closed worktrees <b>${gb(sum(k,t=>t.kb))}</b></h3><p>Delete these folders yourself once you are sure you do not need them.</p>${k.map(x=>`<div class="tr"><div><b>${esc(x.path.split('/').pop())}</b></div><div><small>${esc(x.path)}</small></div><div class="sz">${gb(x.kb)}</div></div>`).join('')}`:''}
+ <p style="margin-top:26px"><button data-reread="1" ${yd.busy?'disabled':''}>${yd.busy?'Reading':'Read again'}</button> ${yd.error?esc(yd.error):'Last read '+(ago(yd.at)=='now'?'just now':ago(yd.at)+' ago')}</p>`;
+ if(h!=yardHtml){const y=$('yard'),s=y.scrollTop,o=new Set([...y.querySelectorAll('details[open]')].map(e=>e.dataset.k));y.innerHTML=yardHtml=h;for(const e of y.querySelectorAll('details'))e.open=o.has(e.dataset.k);y.scrollTop=s}}
+/* one worktree: what it was for, where it stands, and what to do with it */
+let hover=null;const treePos=p=>{const l=parked(),i=l.findIndex(t=>t.path==p);return i<0?null:berth(i,l.length)};
+async function openShip(p){mark();closeTerm();yard(false);board(false);map(false);const me=ship={path:p};$('ship').hidden=false;$('vt').textContent=p.split('/').pop();$('vb').innerHTML='<p>Reading its history</p>';$('vd').innerHTML='';const q=treePos(p);if(q){follow=null;focus(q,46)}
+ try{const t=await get('/tree?path='+encodeURIComponent(p));if(ship!=me)return;me.t=t;if(!yd)loadYard();drawShip();if(!t.sum){me.wait=true;drawShip();try{t.sum=(await post('/about-tree',{path:p})).s}catch(e){t.nosum=e.message}me.wait=false;if(ship==me)drawShip()}}catch(e){if(ship==me)$('vb').innerHTML=`<p class="bad">${esc(e.message)}</p>`}}
+const shutShip=()=>{ship=null;$('ship').hidden=true};
+function drawShip(){const t=ship.t,s=t.story,when=x=>ago(x)=='now'?'just now':ago(x)+' ago',li=(a,f)=>`<ul>${a.map(x=>`<li>${f(x)}</li>`).join('')}</ul>`,open=new Set([...$('vb').querySelectorAll('details[open]')].map(e=>e.dataset.k)),fold=(k,h,b)=>`<details data-k="${k}"><summary>${h}</summary>${b}</details>`;
+ $('vt').textContent=t.branch||t.name;$('vs').textContent=`${t.repo}, ${t.path}, ${gb(t.kb)}`;
+ const stand=[];if(t.ncommits)stand.push(fold('c',`<em>${num(t.ncommits,'commit')} not in ${esc(t.base)}</em>${t.nlocal?t.nlocal==t.ncommits?', only on this Mac':`, ${t.nlocal} only on this Mac`:', pushed to GitHub'}`,li(t.commits,c=>esc(c.s))));
+ if(t.nedits)stand.push(fold('e',`<em>${num(t.nedits,'file')} not committed</em>`,li(t.edits,e=>esc(e.f)+' ('+e.c+')')));if(!stand.length)stand.push(`<p>Everything in it is committed and in ${esc(t.base)}.</p>`);if(t.nown)stand.push(fold('o',`${num(t.nown,'file')} git does not track, ${gb(t.ownkb)}`,li(t.own,esc)));
+ stand.push(t.holds.length?`<p>${t.holds.map(esc).join('. ')}.</p>`:'<p>Nothing is using it.</p>',`<p>Last touched ${when(Math.max(t.at,t.agentAt))}.</p>`);
+ $('vb').innerHTML=`<h3>What it is about</h3>${t.sum?`<p class="sum">${esc(t.sum)}</p><p><small>Written by Haiku from the facts below.</small></p>`:ship.wait?'<p>Writing a summary</p>':`<p>${esc(t.nosum||'')}</p>`}
+ <h3>Where it stands</h3>${stand.join('')}
+ ${t.who.length?`<h3>Agents that worked here</h3>${t.who.map(w=>`<div class="wk"><b>${esc(w.title)}</b><small>${when(w.at)}, ${num(w.steps,'step')} in this folder</small>${w.ask?`<span>You asked: ${esc(cut(w.ask,260))}</span>`:''}${st.agents.some(a=>a.id==w.id)?`<button data-id="${w.id}">Open this agent</button>`:''}</div>`).join('')}`:''}
+ <h3>${s.here?'Commits made here':'Latest commits on its branch'}</h3>${li(s.made.slice(0,10),m=>`${esc(m.s)} <small>${when(m.at)}</small>${m.b?fold('b'+m.h,'<small>Full message</small>',`<pre>${esc(m.b)}</pre>`):''}`)}${s.nmade>10?fold('m',`${s.nmade-10} more`,li(s.made.slice(10),m=>esc(m.s))):''}
+ ${s.nfiles?fold('f',`${num(s.nfiles,'file')} touched`,li(s.files,esc)):''}${s.notes.map((n,i)=>fold('n'+i,esc(n.f),`<pre>${esc(n.s)}</pre>`)).join('')}`;for(const e of $('vb').querySelectorAll('details'))e.open=open.has(e.dataset.k);
+ $('vd').innerHTML=`<button class="go" data-shut="${esc(t.path)}" ${t.holds.length?'disabled':''}>Close worktree</button><button data-retire="1">Send an agent to decommission it</button><button data-here="${esc(t.path)}">New agent here</button>`}
+/* the brief is only a starting point: it opens in the New agent form, to be changed before anything starts */
+function retire(){const t=ship.t,has=[t.ncommits&&num(t.ncommits,'commit')+' not in '+t.base+(t.nlocal?` (${t.nlocal} only on this Mac)`:''),t.nedits&&num(t.nedits,'uncommitted file'),t.nown&&num(t.nown,'file')+' git does not track'].filter(Boolean).join(', ');
+ openNew(t.root,`Decommission the worktree ${t.path} (branch ${t.branch||'none'}).\n\nIt has ${has||'nothing outside '+t.base}. Work out what it was for and whether anything in it is worth keeping. Tell me in a few plain lines what is there, what you would merge and what you would drop, then wait for my answer. Do not commit, merge, push or delete anything before I answer.\n\nOnce I agree, do it, then close the worktree with:\npython3 -B ~/src/agent-station/trees.py close ${t.path}\nThat keeps the branch and any files git does not have.`)}
+$('vx').onclick=()=>{shutShip();leave()};
+/* closing: say exactly what stays, what moves and what goes, then do it one at a time */
+function askShut(p){const l=p=='*'?yd.trees.filter(t=>t.state=='done'):yd.trees.filter(t=>t.path==p);if(!l.length)return;shutting=l;confirmed=closeTrees;$('hg').textContent='Close';const t=l[0],one=l.length==1,own=l.reduce((s,t)=>s+t.nown,0),ok=l.reduce((s,t)=>s+t.ownkb,0),say=[];
+ $('ht').textContent=one?'Close '+t.name:`Close ${l.length} finished worktrees`;
+ if(one&&t.ncommits)say.push(`${num(t.ncommits,'commit')} ${t.ncommits==1?'is':'are'} not in ${t.base}. ${t.ncommits==1?'It stays':'They stay'} on the branch ${t.branch||'kept/'+t.name}${t.nlocal?', and '+(t.nlocal==t.ncommits?'':t.nlocal+' of them ')+'only on this Mac':''}.`);
+ else say.push(one?`The branch ${t.branch||'(none)'} stays in git.`:'All their branches stay in git.');
+ if(one&&t.nedits)say.push(`${num(t.nedits,'uncommitted file')} will move to the kept folder, with a patch of the changes.`);
+ if(own)say.push(`${num(own,'file')} that git does not track (${gb(ok)}) will move to the kept folder${one&&t.nedits?' too':''}.`);
+ say.push(`Frees up to ${gb(l.reduce((s,t)=>s+freeKb(t),0))} of build output and checked-out files.`);
+ $('hb').innerHTML=say.map(s=>`<p>${esc(s)}</p>`).join('')+(one?'':`<ul>${l.map(t=>`<li>${esc(t.name)}, ${gb(t.kb)}</li>`).join('')}</ul>`);$('he').textContent='';$('he').className='';$('hg').hidden=false;$('hg').disabled=false;$('hc').textContent='Cancel';sheet('shut',true);$('hc').focus()}
+$('hg').onclick=()=>confirmed();
+async function closeTrees(){const l=shutting,bad=[];let kb=0,n=0;$('hg').disabled=true;for(const t of l){$('he').textContent=`Closing ${t.name}${l.length>1?` (${n+bad.length+1} of ${l.length})`:''}`;try{kb+=(await post('/close-tree',{path:t.path,token:t.token})).kb;n++}catch(e){bad.push(t.name+': '+e.message)}}
+ $('hg').hidden=true;$('hc').textContent='OK';$('hb').innerHTML=bad.length?`<ul>${bad.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:'';$('he').className=bad.length?'bad':'';$('he').textContent=(n?`Closed ${n}.`:'Nothing was closed.')+(bad.length?` ${bad.length} left open, for the reasons above.`:'');await poll();await loadYard();if(ship&&!yd.trees.some(t=>t.path==ship.path)){shutShip();leave()}$('hc').focus()}
+/* shutting an agent down */
+function askOff(id){const a=st.agents.find(a=>a.id==id);if(!a?.can)return;const w=busy(a),n=a.subs.filter(s=>s.live).length;$('ht').textContent='Deorbit '+cut(a.title,60);
+ $('hb').innerHTML=`${w?`<p style="color:var(--sig)">It is working right now${n?', with '+num(n,'subagent')+' running':''}. That work stops partway.</p>`:''}<p>This ends its Claude session and closes it in herdr, along with anything it left running there. Its log stays on disk, so it can be resumed later. Files and worktrees are not touched.</p>`;
+ $('he').textContent='';$('he').className='';$('hg').hidden=false;$('hg').disabled=false;$('hg').textContent='Deorbit';$('hc').textContent='Cancel';sheet('shut',true);$('hc').focus();
+ confirmed=async()=>{$('hg').disabled=true;$('he').textContent='Powering it off';try{const r=await post('/shut-agent',{id,sure:w}),watching=sel?.id==id,card=document.querySelector(`[data-off="${id}"]`)?.closest('article');
+   pinned.delete(id);sheet('shut',false);note(a.title,r.resume);if(card){card.classList.add('burn');await new Promise(r=>setTimeout(r,calm?0:700))}
+   if(watching){closeTerm();setTimeout(leave,1300)}while(busyPoll)await new Promise(r=>setTimeout(r,50));await poll()}
+  catch(e){$('he').className='bad';$('he').textContent=e.message;$('hg').hidden=true;$('hc').textContent='OK';poll()}}}
+let noteT;function note(title,cmd){clearTimeout(noteT);$('note').hidden=false;$('nb').textContent=cut(title,60)+' has been deorbited.';$('nc2').hidden=$('ncp').hidden=!cmd;$('nc2').textContent=cmd||'';$('ncp').textContent='Copy';noteT=setTimeout(()=>$('note').hidden=true,30000)}
+$('ncp').onclick=()=>navigator.clipboard.writeText($('nc2').textContent).then(()=>$('ncp').textContent='Copied',()=>getSelection().selectAllChildren($('nc2')));$('ncx').onclick=()=>$('note').hidden=true;
+$('hc').onclick=()=>sheet('shut',false);$('bw').onclick=()=>yard($('yard').hidden);
+$('ops').onclick=()=>board($('board').hidden);$('bm').onclick=()=>map($('map').hidden);
+$('newp').onsubmit=async e=>{e.preventDefault();const v=$('pn').value.trim();if(!v)return;try{await post('/project',{name:v});$('pn').value='';$('pe').textContent='Built. Move agents there from the menu at the top of their log.';await poll()}catch(x){$('pe').textContent=x.message}};
+addEventListener('keydown',e=>{if(e.key=='Escape'){sheet('new',false);sheet('cargo',false);if(!$('shut').hidden)sheet('shut',$('hg').disabled&&!$('hg').hidden);else{if($('yard').hidden&&$('board').hidden&&$('map').hidden){closeTerm();shutShip();leave()}board(false);map(false);yard(false)}}});
+
+/* ---------- picking and camera ---------- */
+function focus(p,d){goal.x=p.x;goal.z=p.z;goal.y=0;goal.d=d;goal.pit=.66}
+const OVER=()=>({x:9,y:0,z:9,d:cam.aspect>1.5?212:cam.aspect>1?250:350,yaw:.26,pit:.52});
+function overview(){follow=null;Object.assign(goal,OVER())}
+/* a panel zooms in on its object. Closing it returns to the view it was opened from, or to the whole station if that was close up too */
+function mark(){if(!sel&&!ship&&!jump)back={...goal,here}}
+function leave(){if(sel||ship||jump)return;follow=null;if(back&&back.here==here&&back.d>70){const{here:_,...v}=back;Object.assign(goal,v)}else overview();back=null}
+function aim(e){cam.updateMatrixWorld();ray.setFromCamera(new T.Vector2((e.clientX+cam.view.offsetX)/innerWidth*2-1,1-(e.clientY+cam.view.offsetY)/innerHeight*2),FLAT());
+ return ray.intersectObjects(hits,false).map(x=>x.object.userData)}
+function pick(e){const h=aim(e),d=h.find(u=>u.drone);if(d)return choose(d.drone.id);const w=h.find(u=>u.tree);if(w)return openShip(w.tree.path);const m=h.find(u=>u.deck)?.deck;if(m){follow=null;focus(m.pos,40)}}
+/* name the ship under the pointer */
+let aiming=0;cv.addEventListener('pointermove',e=>{if(e.buttons||aiming||e.pointerType=='touch')return;aiming=requestAnimationFrame(()=>{aiming=0;const h=aim(e);hover=h.find(u=>u.tree)?.tree||null;cv.style.cursor=hover||h.some(u=>u.drone||u.deck)?'pointer':''})});cv.addEventListener('pointerleave',()=>hover=null);
+const flatCam=new T.PerspectiveCamera;function FLAT(){flatCam.copy(cam);flatCam.clearViewOffset();flatCam.updateProjectionMatrix();flatCam.updateMatrixWorld();return flatCam}
+$('bo').onclick=()=>{board(false);map(false);yard(false);overview()};
+
+/* ---------- loop ---------- */
+let shift=0;const fit=()=>{const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.updateProjectionMatrix();rn.setSize(w,h,false);comp.setPixelRatio(rn.getPixelRatio());comp.setSize(w,h)};
+/* keep the scene centred in the space between the panels */
+function centre(dt){const r=$('term').offsetWidth||$('ship').offsetWidth,l=$('list').offsetWidth,wantX=wide()?(r-l)/2:0,wantY=!wide()&&r?innerHeight*.3:0;shift+=(wantX-shift)*Math.min(1,dt*5);cam.setViewOffset(innerWidth,innerHeight,shift,wantY,innerWidth,innerHeight)}
+let busyPoll=false;async function poll(){if(busyPoll||document.hidden)return;busyPoll=true;try{st=await get('/state');sync()}catch(e){$('err').textContent='Lost the station server. Start it again with server.py.'}busyPoll=false}
+fit();addEventListener('resize',()=>{fit();if(!$('map').hidden)drawMap()});overview();Object.assign(view,goal);if(!calm)view.d*=1.6;poll();setInterval(poll,1500);setInterval(()=>document.hidden||tailLog(),700);document.addEventListener('visibilitychange',poll);
+{let last=performance.now();const p=V(0,0,0);rn.setAnimationLoop(n=>{const dt=Math.min((n-last)/1000,.1),t=n/1000;last=n;flyDrones(dt,t);burn(dt);ships(dt);centre(dt);moveCam(dt);cam.updateMatrixWorld();
+ if(!calm){planet.rotation.y+=dt*.0012;pu.t.value+=dt*.002}spinSats(dt);streaks(dt);
+ for(const m of decks){if(!m.roof)continue;const o=view.d<62&&Math.hypot(view.x-m.pos.x,view.z-m.pos.z)<9;m.open+=((o?1:0)-m.open)*Math.min(1,dt*3);m.roof.position.y=m.open*9;m.roof.visible=m.open<.8}
+ for(const g of tags){const r=jump||view.d>420?null:g.fn();if(r){p.copy(r.p).project(cam);if(p.z<1&&Math.abs(p.x)<1.05&&Math.abs(p.y)<1.05){g.e.hidden=false;if(g.h!=r.h)g.e.innerHTML=g.h=r.h;g.e.style.transform=`translate(${((p.x+1)/2*innerWidth).toFixed(1)}px,${((1-p.y)/2*innerHeight).toFixed(1)}px) translate(-50%,-100%)`;continue}}g.e.hidden=true}
+ comp.render()})}

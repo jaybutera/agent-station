@@ -1,0 +1,57 @@
+{
+ "projects": [
+  {
+   "name": "Strategy research",
+   "kind": "research",
+   "planet": "rust",
+   "dirs": [
+    "~/src/ict-strategies",
+    "~/src/ict-scanner"
+   ],
+   "repos": [
+    "~/src/ict-strategies",
+    "~/src/ict-scanner",
+    "~/src/backtest-engine"
+   ]
+  },
+  {
+   "name": "YouTube channel",
+   "kind": "youtube",
+   "planet": "ocean",
+   "dirs": [
+    "~/docs/yt-channel"
+   ]
+  },
+  {
+   "name": "Market watch",
+   "kind": "market",
+   "planet": "giant",
+   "dirs": [
+    "~/src/hl-frontend"
+   ]
+  }
+ ],
+ "rules": [
+  {
+   "project": "YouTube channel",
+   "repo": "yt-channel"
+  },
+  {
+   "project": "YouTube channel",
+   "title": "youtube|\\bvideos?\\b|higgsfield"
+  },
+  {
+   "project": "Market watch",
+   "repo": "hl-frontend",
+   "title": "hype|btc|fair value|outlook|correlation|entry timing|market|monitor"
+  },
+  {
+   "project": "Market watch",
+   "title": "hedge"
+  },
+  {
+   "project": "Strategy research",
+   "repo": "ict-scanner|ict-strategies|backtest-engine|strategy-agent"
+  }
+ ]
+}

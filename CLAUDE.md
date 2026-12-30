@@ -1,0 +1,45 @@
+# Agent station
+
+A local 3D management game over the user's real Claude Code agents. Stations are business projects, drones are
+agents, and everything on screen is read from this Mac. It can also start, message and end agents, and close git worktrees.
+
+## Run and test
+
+    python3 -B server.py            # http://127.0.0.1:8795, standard library only, no build step
+    python3 -B test_trees.py        # closes worktrees in a throwaway home folder, checks no work is lost
+    uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
+
+Started by hand; there is no service. Restart it after changing a `.py` file. HTML and JS are read fresh on each load.
+Run both tests before committing. When a change is visual, take screenshots and look at them.
+
+## Files
+
+- `server.py`: all endpoints. Reads transcripts in `~/.claude/projects`, `herdr`, the backtest job server on :8790,
+  git, and `~/docs/yt-channel/stats.md`. A source that is down is left out, never faked.
+- `trees.py`: the worktree scan, what depends on each one, and closing. Also a command: `python3 -B trees.py close <folder>`.
+- `engine.js`: planet, materials, block shapes, camera, sound. `live.js`: stations, drones, panels, warp. `live.html`: markup and styles.
+- `projects.json`: stations and the rules that sort agents into them.
+- `lib/`: three.js r147, vendored. `mockup/`: the first fake-data prototype, not served.
+- Not in git: `state.json` (agents moved or set aside), `trees-seen.json` and `trees-about.json` (caches),
+  `kept/` (files saved from closed worktrees, which may be the only copy: never delete it).
+
+## Design rules from the user
+
+- The look is IXION, Factorio and EVE Online. Believable scale, never cartoonish. One station per planet, with warps between them.
+- Everything visible stands for something real, such as a container for a backtest or a cargo ship for a code push. No decoration.
+- Stations are business projects, not repos. ict-scanner, ict-strategies and backtest-engine are one. hl-frontend is a
+  personal tool and is not in the game; only the market-watching agents started there are.
+- Its main job is to show what is idle or unfinished and make it easy to act on.
+- Talk to agents in free text. No buttons that send canned messages. A brief may be prefilled if it can be edited first.
+- Agents the game starts always get `--dangerously-skip-permissions`. Do not ask or add a checkbox.
+- Clicking an object zooms in and opens its panel. Closing the panel zooms back out.
+- Things leave with an animation instead of vanishing. Ending an agent is called Deorbit.
+- An agent gets its own role only for a fresh opinion, parallel work, or to keep clutter from the lead.
+
+## Safety rules
+
+- Bind to 127.0.0.1 only. Every POST checks the Host, the Origin and the `X-Station` header. Keep the strict CSP.
+- Look an agent up in herdr again right before acting on it, so a reused pane never gets another agent's message.
+- Closing a worktree keeps its branch, moves files git does not have to `kept/`, and refuses if anything uses the folder.
+  Check again on the server at the moment of closing. New rules in `trees.py` need a case in `test_trees.py`.
+- Test on throwaway agents and repos that you create and remove. Never message, end or close the user's own.

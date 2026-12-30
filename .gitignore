@@ -1,0 +1,10 @@
+__pycache__/
+*.tmp
+*.new
+.DS_Store
+
+# made or changed by running the game
+state.json
+trees-seen.json
+trees-about.json
+kept/
