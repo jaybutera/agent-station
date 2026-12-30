@@ -442,7 +442,7 @@ def close(path, tok, working=()):
         if a and a[0] in working:
             why.append('An agent is working in it now')
         if why:
-            raise ValueError('Still in use. ' + '. '.join(why) + '.')
+            raise ValueError('Cannot close yet. ' + '. '.join(why) + '.')
         head = git(path, 'rev-parse', 'HEAD', ok=True).strip()
         note = None
         if not w['branch'] and not git(repo, 'for-each-ref', '--contains', head, '--count=1').strip():

@@ -85,6 +85,6 @@ sh(R, 'git', 'worktree', 'lock', p); refused(p, item(p)['token'], 'Locked'); sh(
 refused(R, item(R)['token'], 'not a worktree'); assert item(p)['holds'] == []
 c = lambda x: subprocess.run([sys.executable, '-B', os.path.join(trees.HERE, 'trees.py'), 'close', x], capture_output=True, text=True)
 assert c(R).returncode and os.path.isdir(R)                      # the command an agent runs obeys the same rules
-s = subprocess.Popen(['sleep', '60'], cwd=p); r = c(p); s.kill(); s.wait(); assert r.returncode and 'Still in use' in r.stderr and os.path.isdir(p), r
+s = subprocess.Popen(['sleep', '60'], cwd=p); r = c(p); s.kill(); s.wait(); assert r.returncode and 'Cannot close yet' in r.stderr and os.path.isdir(p), r
 r = c(p); assert r.returncode == 0 and 'app-x' in r.stdout and not os.path.exists(p), r
 print('all passed')
