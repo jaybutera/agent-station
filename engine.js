@@ -17,29 +17,55 @@ const bloom=new T.UnrealBloomPass(new T.Vector2(4,4),.5,.55,.95); comp.addPass(b
 comp.addPass(new T.ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'uniform sampler2D tDiffuse;varying vec2 v;void main(){vec3 c=texture2D(tDiffuse,v).rgb;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(1./2.2));float d=length(v-.5);c*=1.-d*d*.75;gl_FragColor=vec4(c,1.);}'}));
 
-/* planet: one enormous dust world under the station */
-const C3=(r,g,b)=>new T.Color(r,g,b),pu={L:{value:SUN},t:{value:0},A:{value:C3(0,0,0)},B:{value:C3(0,0,0)},C:{value:C3(0,0,0)},D:{value:C3(0,0,0)},H:{value:C3(0,0,0)},Q:{value:V(5,5,5)},S:{value:20},K:{value:.55}};
-/* low ground, main ground, high ground, cloud, haze, stretch, seed, cloud cover */
+/* planet: one enormous world under the station. The station hangs over its equator, so the ground streams past below instead of turning around a point */
+const C3=(r,g,b)=>new T.Color(r,g,b),NOISE=(()=>{let s=9;const d=new Uint8Array(32*32*32*4).map(()=>(s=Math.imul(s^s>>>15,s|1)+0x6d2b79f5|0)>>>24),x=new T.Data3DTexture(d,32,32,32);x.magFilter=x.minFilter=T.LinearFilter;x.wrapS=x.wrapT=x.wrapR=T.RepeatWrapping;x.needsUpdate=true;return x})();
+/* t: how far the clouds have changed shape, where the wind is in its cycle, how far the clouds have drifted over the ground */
+const pu={N:{value:NOISE},L:{value:SUN},t:{value:new T.Vector4(0,0,0,0)},A:{value:C3(0,0,0)},B:{value:C3(0,0,0)},C:{value:C3(0,0,0)},D:{value:C3(0,0,0)},H:{value:C3(0,0,0)},Q:{value:V(5,5,5)},S:{value:20},K:{value:.55},E:{value:1}};
+/* low ground, main ground, high ground, cloud, haze, stretch, seed, cloud cover. A gas giant has no ground, so it gets almost no relief */
 const PLANET={rust:[[.055,.02,.013],[.42,.15,.065],[.62,.36,.2],[.75,.62,.52],[1,.42,.18],[5,5,5],20,.55],ocean:[[.006,.03,.06],[.015,.12,.19],[.2,.26,.2],[.9,.95,1],[.3,.62,1],[4,4,4],51,1],
  giant:[[.2,.1,.06],[.55,.38,.24],[.75,.66,.52],[.85,.78,.68],[1,.75,.45],[1.1,13,1.1],7,.35],ice:[[.12,.2,.26],[.42,.54,.6],[.75,.82,.85],[1,1,1],[.6,.85,1],[6,6,6],33,.4],moss:[[.02,.05,.025],[.1,.2,.08],[.3,.3,.16],[.85,.9,.85],[.55,.9,.5],[5,6,5],72,.8],ash:[[.015,.015,.02],[.09,.085,.09],[.5,.14,.05],[.3,.29,.3],[1,.35,.15],[6,6,6],90,.3]};
-function setPlanet(n){const p=PLANET[n]||PLANET.rust;'ABCDH'.split('').forEach((k,i)=>pu[k].value.setRGB(...p[i]));pu.Q.value.set(...p[5]);pu.S.value=p[6];pu.K.value=p[7]}
-const vs='varying vec3 n,w,p;void main(){p=normalize(position);n=normalize(mat3(modelMatrix)*normal);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}';
-const planet=new T.Mesh(new T.SphereGeometry(1000,160,100),new T.ShaderMaterial({uniforms:pu,vertexShader:vs,fragmentShader:`
-varying vec3 n,w,p;uniform vec3 L,A,B,C,D,H,Q;uniform float t,S,K;
-float h(vec3 q){q=fract(q*.3183+.1);q*=17.;return fract(q.x*q.y*q.z*(q.x+q.y+q.z));}
-float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1)),f.x),f.y),f.z);}
-float fb(vec3 q){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*ns(q);q=q*2.03+3.1;a*=.5;}return s;}
-void main(){vec3 q=p*Q+S;float a=fb(q),b=fb(q*2.+a*3.5),r=abs(fb(q*3.+b)-.5)*2.;
-vec3 c=mix(A,B,smoothstep(.3,.68,a));c=mix(c,C,smoothstep(.5,.75,b)*.6);c*=.55+.6*smoothstep(0.,.25,r);
-float cl=smoothstep(.53,.78,fb(p*vec3(7.,15.,7.)+a*1.6+30.+t));c=mix(c,D,cl*K);
-float d=dot(n,L),k=smoothstep(-.08,.75,d);vec3 e=normalize(cameraPosition-w);float f=pow(1.-max(dot(n,e),0.),3.5);
+function setPlanet(n){const p=PLANET[n]||PLANET.rust;'ABCDH'.split('').forEach((k,i)=>pu[k].value.setRGB(...p[i]));pu.Q.value.set(...p[5]);pu.S.value=p[6];pu.K.value=p[7];pu.E.value=n=='giant'?.12:1}
+const vs='uniform vec3 L;varying vec3 n,w,p,lo;void main(){p=normalize(position);n=normalize(mat3(modelMatrix)*normal);lo=L*mat3(modelMatrix);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}';
+/* noise is read from a small 3D texture: one lookup for each layer of detail. It returns the whole sum and the sum of the small features alone.
+   Relief is taken from the second, because the graphics card blends the large features in steps, which a slope would show as terraces */
+const NZ=`precision highp sampler3D;uniform sampler3D N;
+vec4 nz(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return texture(N,(i+f+.5)/32.);}
+vec2 fb(vec3 q){float a=.5;vec2 s=vec2(0.);for(int i=0;i<7;i++){float v=a*nz(q).r;s.x+=v;if(i>2)s.y+=v;q=q*2.+3.1;a*=.5;}return s;}
+vec2 f5(vec3 q){float a=.5;vec2 s=vec2(0.);for(int i=0;i<5;i++){float v=a*nz(q).g;s.x+=v;if(i>1)s.y+=v;q=q*2.+3.1;a*=.5;}return s/.97;}`;
+const planet=new T.Mesh(new T.SphereGeometry(1000,160,100),new T.ShaderMaterial({uniforms:pu,vertexShader:vs,fragmentShader:NZ+`
+varying vec3 n,w,p,lo;uniform vec3 L,A,B,C,D,H,Q;uniform float S,K,E;uniform vec4 t;float sm,eye;
+vec3 ry(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);}
+/* where the air at v was a while ago: bands at different latitudes slide past each other, and one storm in most 30 degree slices winds it around its eye */
+vec3 adv(vec3 v,float s){v=ry(v,s*.05*cos(v.y*9.));float id=floor(atan(v.z,v.x)/.5236);vec4 r=texture(N,vec3(id+.5,9.5,4.5)/32.);
+ float lo=(id+.5)*.5236,la=(r.g-.5)*.4;vec3 c=vec3(cos(lo)*cos(la),sin(la),sin(lo)*cos(la));float d=1.-dot(v,c),g=step(.4,r.r)*exp(-d*(250.+r.b*500.));
+ sm=g;eye=step(.4,r.r)*exp(-d*30000.);float a=s*g*2.8*sign(la),k=cos(a);return v*k+cross(c,v)*sin(a)+c*dot(c,v)*(1.-k);}
+/* cloud here, and cloud a little towards the sun, which is what shades this spot */
+vec3 cld(vec3 v,float s){v=adv(v,s);vec3 x=v*vec3(7.,15.,7.)+30.;x+=.4*sin(x.yzx*1.3+t.x)+.22*sin(x.zxy*2.9-2.*t.x+1.7);vec2 c=f5(x);return vec3(c.x,f5(x+lo*vec3(7.,15.,7.)*.006).x,c.y);}
+vec3 clouds(vec3 v){v=ry(v,t.z);float f=t.y,m=abs(1.-2.*f);vec3 a=cld(v,1.+f),b=cld(v,1.+fract(f+.5)),c=mix(a,b,m);c.xy=(c.xy-.5)/sqrt(m*m+(1.-m)*(1.-m))+.5+sm*.16-eye*.5;return c;}
+void main(){vec3 q=p*Q+S;float fine=E*(1.-smoothstep(.0006,.0025,length(fwidth(p))));
+vec2 a2=fb(q),b2=fb(q*2.+a2.x*3.5);float a=a2.x,b=b2.x,r=smoothstep(0.,.25,abs(f5(q*3.+b).x-.5)*2.),g=f5(q*26.+a).x*fine;
+vec3 c=mix(A,B,smoothstep(.3,.68,a));c=mix(c,C,smoothstep(.5,.75,b)*.6);c*=(.55+.6*r)*(.8+.4*g);
+vec3 cd=clouds(p);float cl=smoothstep(.52,.76,cd.x)*K,sh=smoothstep(.52,.76,cd.y)*K;
+/* relief: the slope of the height across the screen tilts the surface towards or away from the sun */
+float ht=mix(a2.y*.5+b2.y*.3+r*.1+g*.05,cd.z*.5,cl)*fine;vec3 X=dFdx(w),Y=dFdy(w),r1=cross(Y,n),r2=cross(n,X);float det=dot(X,r1);
+vec3 nb=normalize(abs(det)*n-sign(det)*(dFdx(ht)*r1+dFdy(ht)*r2)*26.);
+c*=1.-sh*.5*(1.-cl);c=mix(c,D,cl);
+float d=dot(n,L),k=smoothstep(-.08,.75,d)*clamp(1.+(dot(nb,L)-d)*1.6,.3,1.9);vec3 e=normalize(cameraPosition-w);float f=pow(1.-max(dot(n,e),0.),3.5);
+/* the last light before night is the colour of the haze */
+float dusk=smoothstep(-.1,.08,d)*(1.-smoothstep(.08,.4,d));c*=mix(vec3(1.),H*1.5+.15,dusk*.75);
 gl_FragColor=vec4(c*k*.2+H*f*smoothstep(-.25,.5,d)*.5,1.);}`}));
-planet.position.set(90,-1160,-330); sc.add(planet);
+const SPIN=V(-.5,.15,-.85).normalize();planet.quaternion.setFromUnitVectors(V(0,1,0),SPIN);planet.position.set(90,-1160,-330); sc.add(planet);
+let planetAge=0;function turnPlanet(dt){planetAge+=dt;planet.rotateY(dt*.002);pu.t.value.set(planetAge*.02%6.2832,planetAge/90%1,planetAge*.0012%6.2832,0)}
 const air=new T.Mesh(new T.SphereGeometry(1026,120,80),new T.ShaderMaterial({uniforms:pu,vertexShader:vs,side:T.BackSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  fragmentShader:'varying vec3 n,w,p;uniform vec3 L,H;void main(){float f=max(dot(normalize(w-cameraPosition),n),0.);gl_FragColor=vec4(H*pow(f*3.2,2.2)*.55*smoothstep(-.3,.5,dot(n,L)),1.);}'}));
 air.position.copy(planet.position); sc.add(air);
-{const a=[],c=[];for(let i=0;i<3800;i++){const v=V(R()-.5,R()-.5,R()-.5).normalize().multiplyScalar(4200),b=.12+.9*Math.pow(R(),6);a.push(v.x,v.y,v.z);c.push(b,b*(.85+R()*.15),b*(.75+R()*.3));}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));sc.add(new T.Points(g,new T.PointsMaterial({size:1.7,sizeAttenuation:false,vertexColors:true})));}
+/* sky: a band of dust and gas in the station's haze colour, and stars that crowd towards that band */
+const BAND=V(.35,.9,-.25).normalize();
+{const a=[],c=[];for(let i=0;i<5200;i++){let v;do v=V(R()-.5,R()-.5,R()-.5).normalize();while(i>2600&&Math.abs(v.dot(BAND))>R()*.5);v.multiplyScalar(4200);const b=(i>2600?.08:.12)+.9*Math.pow(R(),6);a.push(v.x,v.y,v.z);c.push(b,b*(.85+R()*.15),b*(.75+R()*.3));}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));sc.add(new T.Points(g,new T.PointsMaterial({size:1.7,sizeAttenuation:false,vertexColors:true})));
+ sc.add(new T.Mesh(new T.SphereGeometry(4500,32,20),new T.ShaderMaterial({uniforms:{...pu,Z:{value:BAND}},vertexShader:vs,side:T.BackSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fragmentShader:NZ+`
+varying vec3 p;uniform vec3 H,Z;void main(){float z=dot(p,Z),band=exp(-z*z*7.);vec3 x=p*2.6+11.;float a=fb(x).x,b=fb(x*1.6+a*2.5+5.).x,gas=smoothstep(.4,.8,b)*(.35+.65*smoothstep(.5,0.,abs(fb(x*3.1+b*2.).x-.5)))*band,dust=smoothstep(.42,.66,f5(x*2.2+40.).x);
+vec3 c=mix(vec3(.1,.17,.36),mix(vec3(.36,.13,.1),H,.5),smoothstep(.35,.65,a));gl_FragColor=vec4((c*gas*.07+vec3(.5,.55,.7)*band*band*.006)*(1.-dust*.85),1.);}`})));}
 
 /* materials */
 const std=(c,r,m,map)=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:r,metalness:m,map:map||null});

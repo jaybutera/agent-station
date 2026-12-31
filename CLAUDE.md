@@ -102,6 +102,15 @@ working, blue waiting for a task, orange asking you, red stopped, grey finished)
 fit a charging cradle: under 2.4 long and wide, with a place for the boom to plug in (`charge`). Each dock has its own deck tone. A worktree's berth
 is painted orange if work exists only on this Mac, the station's colour if it is unmerged but pushed, grey if nothing is left to merge.
 
+## Planet and sky
+
+All in one block of `engine.js`, with no image files. Noise comes from a 32-cell 3D texture made at load (`NOISE`), one lookup per layer of detail.
+The station hangs over the planet's equator (`SPIN`), so the ground streams past below. Clouds drift faster than the ground, slide past each other
+by latitude and wind around storms (`adv`); `turnPlanet` moves all of it and stands still with reduced motion. Relief is lit from the slope of the
+small features only, because large ones read from the texture come in steps. The sky is a dim band of gas in the station's haze colour, with stars
+crowding towards it. There is no sun disc, lightning or night side: the camera never looks up to the sun or down past the day side, so they would
+never be seen. Measure the frame rate before and after a change here; the planet covers most of the screen all day.
+
 ## Worktree ships and commits
 
 - A box on a ship is one commit that is not in master: orange exists only on this Mac, the station's colour is on GitHub too.
