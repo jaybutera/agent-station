@@ -93,6 +93,8 @@ a price in `ITEMS` (`defense.py`), an entry in `GUN` and a shape in `gunGeo` (`d
 - Repairs cost 50 cr for one level, and every commit to a station's repos repairs one level there for free, so real work mends it when there is no money.
 - Your own gun on the tower is free and always there. Alone it should manage the first small raids and lose against big ones: keep that when changing numbers,
   by flying raids fast in the page as `test_page.py` does.
+- An empty platform is never on screen. Buying is two steps, what and then where: only then are the free places marked, on the station and as buttons in the panel, and nothing is
+  paid until one is chosen. The shuttle brings the platform with the gun, and takes both away. The user asked for this.
 - Damage shows at fixed places on each part (`HURT`). A new building needs an entry there and its name in `PARTS`. The shield is seen only where it stops a shot, never as a dome.
 - Test raids on a copy with its own `defense.json` and `contracts.json`. `test_page.py` flies its raids in the page only and reports nothing.
 

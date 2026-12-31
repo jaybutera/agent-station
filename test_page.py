@@ -121,6 +121,21 @@ with sync_playwright() as p:
     g.keyboard.press('Escape')
     wait(2500)
     assert dist() == far, 'closing it zooms back out'
+    # an empty platform shows only while something is being placed. A made-up wallet, and the order is caught before it is sent
+    g.click('#bd')
+    got = g.evaluate('''async()=>{while(busyPoll)await new Promise(r=>setTimeout(r,30));busyPoll=true;const was=st.defense,shown=()=>part.spots.filter(s=>s.g.visible).length,rest=()=>new Promise(r=>setTimeout(r,2500));
+      const at=i=>{cam.updateMatrixWorld();const q=V(MOUNT[i][0],1,MOUNT[i][1]).project(cam);return{clientX:(q.x+1)/2*innerWidth,clientY:(1-q.y)/2*innerHeight}},over=i=>aim(at(i)).some(u=>u.guns===i),out={};
+      st.defense={...was,raid:null,wallet:999,items:{[here]:[{id:'t',kind:'rapid',mount:0}]}};first=true;defend();first=false;await rest();out.before=[shown(),over(0),over(3)];
+      document.querySelector('[data-put=rail]').click();await rest();out.placing=[shown(),over(0),over(3),document.querySelectorAll('#vb [data-spot]').length,[1,2,3,4,5].every(i=>{const x=at(i).clientX;return x>$('list').getBoundingClientRect().right&&x<$('ship').getBoundingClientRect().left})];return out}''')
+    assert got == {'before': [0, True, False], 'placing': [5, False, True, 5, True]}, got
+    shot('placing')
+    g.keyboard.press('Escape')
+    wait(600)
+    got = g.evaluate('''async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),out={gone:!part.spots.some(s=>s.g.visible),open:!ship.place&&!$('ship').hidden};const real=window.fetch;let body=null;window.fetch=async(u,o)=>{if(String(u).includes('/defense')){body=JSON.parse(o.body);return new Response('{}',{status:200,headers:{'Content-Type':'application/json'}})}return real(u,o)};
+      placing('rail');await w(2500);const q=V(MOUNT[3][0],1,MOUNT[3][1]).project(cam);pick({clientX:(q.x+1)/2*innerWidth,clientY:(1-q.y)/2*innerHeight,pointerType:'mouse'});await w(300);window.fetch=real;busyPoll=false;await w(1500);await poll();out.body=[body?.do,body?.kind,body?.mount];out.after=part.spots.some(s=>s.g.visible);return out}''')
+    assert got == {'gone': True, 'open': True, 'body': ['buy', 'rail', 3], 'after': False}, got
+    g.keyboard.press('Escape')
+    wait(2500)
     # a pretend raid, run fast and in this page only: nothing is sent to the server. With no guns raiders do harm and leave, with many they are shot down, and your own gun hits what it aims at
     got = g.evaluate('''async()=>{while(busyPoll)await new Promise(r=>setTimeout(r,30));busyPoll=true;const was={r:report,d:st.defense},out={};report=async()=>{};let t=performance.now()/1000;
       const raid=(kinds,me)=>{endWar();for(const o of part.guns.values())wipe(o.g);part.guns.clear();st.defense={...was.d,raid:null,damage:{},items:{[here]:kinds.map((k,i)=>({id:'t'+i,kind:k,mount:i}))}};first=true;defend();first=false;startWar({id:'t',small:2,heavy:0,loot:100});

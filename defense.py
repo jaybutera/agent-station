@@ -149,7 +149,7 @@ def act(x, station, kind, now, earned):
                 return 'No such item'
             free = [i for i in range(MOUNTS) if i not in taken]
             if not free:
-                return 'Every mount is taken. Take something down first.'
+                return 'Every place is taken. Take something down first.'
             if ITEMS[k] > wallet:
                 return 'That costs %d cr and you have %d cr. Contracts pay credits.' % (ITEMS[k], wallet)
             items.append({'id': uuid.uuid4().hex[:12], 'kind': k, 'mount': m if type(m) is int and m in free else free[0]})
