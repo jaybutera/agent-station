@@ -176,6 +176,20 @@ def read_log(path, after=None, before=None):
 tails = {}
 
 
+def model_of(lines):
+    """The model that wrote the last reply. Claude Code signs its own notices as <synthetic>, so those are passed over."""
+    for l in reversed(lines):
+        if '"assistant"' in l:
+            try:
+                m = json.loads(l)
+                m = m.get('type') == 'assistant' and m['message'].get('model') or ''
+            except (ValueError, KeyError, AttributeError):
+                continue
+            if m.startswith('claude-'):
+                return m
+    return None
+
+
 def tail(path):
     """Last activity of a transcript: time, last tool, last line said. Cached until the file changes."""
     st = os.stat(path)
@@ -209,6 +223,7 @@ def tail(path):
         # how it stopped: it asked you something, it was cut off before replying, or it said its piece
         r['stop'] = 'done' if not end else 'cut' if end['k'] != 'say' else 'ask' if '?' in end['s'][-260:] else 'done'
         r['line'] = next((e['s'] for e in reversed(es) if e['k'] == 'say'), '')[-240:]
+    r['model'] = model_of(lines) or (tails[path][1].get('model') if path in tails else None)
     tails[path] = (key, r)
     return r
 
@@ -359,6 +374,18 @@ def sort_into(c, sid, repo, title):
         if ('repo' not in r or re.fullmatch(r['repo'], repo)) and ('title' not in r or re.search(r['title'], title, re.I)):
             return r['project']
     return None
+
+
+def join(out, moves):
+    """An agent no rule knows, opened in the same herdr workspace as one that is in the game (a branch of it), goes to that one's station. Returns {id: station}.
+    With several to choose from, the one that was active last decides. One the user took out of the game stays out."""
+    space, new = lambda a: (a['pane'] or '').split(':')[0], {}
+    for a in out:
+        if a['project'] is None and a['id'] not in moves and space(a):
+            near = [b for b in out if b['project'] and space(b) == space(a)]
+            if near:
+                new[a['id']] = max(near, key=lambda b: b['at'])['project']
+    return new
 
 
 # ---------- the real things the stations are made of ----------
@@ -1010,7 +1037,7 @@ def subs(path, now, busy, alive=False):
         s = {'id': os.path.basename(lp)[:-6], 'title': m.get('description') or m.get('agentType'), 'type': m.get('agentType'), 'at': at, 'live': live}
         if live:
             t = tail(lp)
-            s.update(stage=stage(t), doing=t.get('doing', ''), t=t)
+            s.update(stage=stage(t), doing=t.get('doing', ''), model=t.get('model'), t=t)
         out.append(s)
     out.sort(key=lambda s: -s['at'])
     return out[:30]
@@ -1111,7 +1138,19 @@ def state():
             title = title if title and not title.lower().startswith('claude') else 'New agent'
             repo = project(cwd) if cwd else 'other'
             proj = sort_into(c, sid, repo, title)
-            if p and proj and now - t['at'] < 2.1 * DAY:
+            out.append({'id': sid, 'title': title, 'model': t.get('model'), 'project': proj, 'repo': repo, 'cwd': cwd, 'status': st, 'stop': 'ask' if st == 'blocked' else t.get('stop', 'done'),
+                        'aside': c['aside'].get(sid, 0) >= t['at'] > 0,
+                        'waits': wait, 't': t if busy else next((w['call'] for w in wait if w.get('call')), None), 'c': t.get('commits'), 'at': t['at'], 'stage': stage(t) if busy else None, 'doing': t.get('doing', '') if busy else '', 'line': t['line'],
+                        'can': bool(a), 'away': not a and sid in running, 'pane': a and a['pane_id'], 'subs': ss})
+        new = join(out, c['moves'])
+        if new:                                      # kept, so it stays when the one it was opened from is gone
+            edit_conf(lambda k: k['moves'].update(new))
+            c['moves'].update(new)
+            for a in out:
+                a['project'] = new.get(a['id'], a['project'])
+        for a in out:
+            sid, p, proj = a['id'], path_of(a['id']), a['project']
+            if p and proj and now - a['at'] < 2.1 * DAY:
                 h = spent.setdefault(proj, {'hours': [0] * 24, 'today': 0, 'yesterday': 0})
                 for m in work_minutes(sid, p):
                     if 0 <= m0 - m < 1440:
@@ -1120,10 +1159,6 @@ def state():
                         h['today'] += 1
                     elif m >= midnight - 1440:
                         h['yesterday'] += 1
-            out.append({'id': sid, 'title': title, 'project': proj, 'repo': repo, 'cwd': cwd, 'status': st, 'stop': 'ask' if st == 'blocked' else t.get('stop', 'done'),
-                        'aside': c['aside'].get(sid, 0) >= t['at'] > 0,
-                        'waits': wait, 't': t if busy else next((w['call'] for w in wait if w.get('call')), None), 'c': t.get('commits'), 'at': t['at'], 'stage': stage(t) if busy else None, 'doing': t.get('doing', '') if busy else '', 'line': t['line'],
-                        'can': bool(a), 'away': not a and sid in running, 'pane': a and a['pane_id'], 'subs': ss})
         ids = {a['id']: a['title'] for a in out}
         by_name = {k: sid for sid, a in hs.items() for k in (a.get('name'), a.get('pane_id'), a.get('terminal_id'), a.get('terminal_title_stripped')) if k}
         ran = [x for a in out for x in [(a['id'], a.pop('c'))] + [(a['id'] + '/' + s['id'], s['t'].get('commits')) for s in a['subs'] if s.get('t')]]

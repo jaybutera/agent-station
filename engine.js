@@ -123,8 +123,20 @@ function shape(t,c){
 const droneGeo=(c,lead)=>{const k=new Kit,h=tint(c),s=lead?1.5:1;k.box(F.pale,.7*s,.42*s,1.1*s,0,0,0).box(F.dark,.5*s,.3*s,.4*s,0,.05,.65*s).box(h.g,.34*s,.045*s,.05,0,.1*s,.86*s).box(F.pale,.5*s,.1*s,.5*s,0,.23*s,-.1*s).box(h.p,.73*s,.05*s,.09*s,0,.185*s,.3*s).box(F.dark,.2*s,.12*s,.36*s,0,.22*s,-.45*s).box(h.g,.03*s,.03*s,.4*s,.36*s,0,.1*s).box(h.g,.03*s,.03*s,.4*s,-.36*s,0,.1*s);
  for(const x of[-1,1])for(const z of[-1,1])k.cyl(F.grey,.17*s,.3*s,x*.52*s,0,z*.42*s,.17*s,10).cyl(M.win,.1*s,.05,x*.52*s,-.18*s,z*.42*s,.1*s,8);
  if(lead)k.box(F.mid,.1,1.1,.1,0,.8,-.5).box(M.sig,.14,.14,.14,0,1.4,-.5);return k.out()};
+/* an agent's ship shows its model. Fable: a long twin-boom cruiser, the most a charging cradle can hold. Opus: the four-rotor workhorse above. Sonnet and Haiku: a tiny courier.
+   A subagent flies a small copy. `low` is the underside, where a crate hangs */
+const CLASS={fable:{low:.35,sub:.53},opus:{low:.315,sub:.8},small:{low:.16,sub:.75}},classOf=m=>/fable|mythos/.test(m)?'fable':/sonnet|haiku/.test(m)?'small':'opus';
+function agentGeo(cls,c,lead){if(cls=='opus')return droneGeo(c,lead);const k=new Kit,h=tint(c);
+ if(cls=='fable'){slab(k,F.pale,[[-.5,-1],[-.5,.35],[-.16,1.12],[.16,1.12],[.5,.35],[.5,-1]],.36,0,-.12,0);slab(k,F.dark,[[-.4,-.9],[-.4,.3],[-.12,.92],[.12,.92],[.4,.3],[.4,-.9]],.24,0,-.35,0);
+  k.box(F.dark,.3,.34,1.45,0,.4,-.27).box(F.pale,.22,.08,1,0,.6,-.4).box(F.pale,.28,.14,.34,0,.5,.3).box(M.win,.2,.05,.03,0,.52,.475).box(F.dark,1.4,.12,.3,0,.02,.12).box(F.dark,1.4,.12,.34,0,.02,-.62).cyl(F.dark,.035,.6,.06,.92,-.72,.015,6).box(M.sig,.07,.07,.07,.06,1.24,-.72);
+  for(const x of[-1,1]){k.box(F.pale,.3,.14,1.3,x*.33,.26,-.3).box(F.pale,.28,.38,1.3,x*.8,-.05,-.24).box(F.dark,.2,.26,.28,x*.8,-.05,.54).box(h.g,.12,.05,.03,x*.8,-.02,.69).cyl(F.dark,.17,.34,x*.8,-.04,-1.03,.13,14,Math.PI/2).cyl(M.win,.1,.03,x*.8,-.04,-1.2,.1,12,Math.PI/2).box(F.dark,.05,.34,.44,x*.86,.28,-.86);
+   for(let i=0;i<4;i++)k.box(F.dark,.3,.03,.05,x*.8,.145,.2-i*.12)}}
+ else{slab(k,F.pale,[[-.21,-.42],[-.21,.1],[-.07,.5],[.07,.5],[.21,.1],[.21,-.42]],.2,0,-.1,0);k.box(F.dark,.2,.07,.6,0,-.125,-.05).box(F.dark,.15,.08,.2,0,.13,.14).box(M.win,.1,.03,.02,0,.13,.245).box(F.pale,1.24,.045,.25,0,.1,-.3).box(F.dark,.04,.18,.2,0,.2,-.36);
+  for(const x of[-1,1])k.cyl(F.dark,.09,.42,x*.36,.01,-.32,.07,10,Math.PI/2).cyl(M.win,.05,.02,x*.36,.01,-.54,.05,8,Math.PI/2)}
+ return k.out()}
 /* lit in the colour of what the agent is doing, the same colours as the list on the left */
-const statusGeo=lead=>{const s=lead?1.5:1,l=[[.44,.05,.42,0,.3,-.08],[.05,.09,.7,.365,.05,-.05],[.05,.09,.7,-.365,.05,-.05],[.4,.06,.05,0,.1,.87]].map(([w,h,d,x,y,z])=>new T.BoxGeometry(w*s,h*s,d*s).translate(x*s,y*s,z*s));return T.BufferGeometryUtils.mergeBufferGeometries(l)};
+const statusGeo=(cls,lead)=>{const s=cls=='opus'&&lead?1.5:1,l=(cls=='fable'?[[.14,.04,.85,.8,.16,-.42],[.14,.04,.85,-.8,.16,-.42],[.04,.08,1.1,.95,-.02,-.24],[.04,.08,1.1,-.95,-.02,-.24],[.42,.04,.34,0,.26,.68]]
+ :cls=='small'?[[.24,.04,.2,0,.115,-.06],[1.1,.03,.05,0,.13,-.2],[.03,.07,.4,.22,0,-.16],[.03,.07,.4,-.22,0,-.16]]:[[.44,.05,.42,0,.3,-.08],[.05,.09,.7,.365,.05,-.05],[.05,.09,.7,-.365,.05,-.05],[.4,.06,.05,0,.1,.87]]).map(([w,h,d,x,y,z])=>new T.BoxGeometry(w*s,h*s,d*s).translate(x*s,y*s,z*s));return T.BufferGeometryUtils.mergeBufferGeometries(l)};
 const shipGeo=c=>{const k=new Kit,h=tint(c);k.box(F.hull,1.9,1.3,3,0,.2,1.6).box(M.win,1.4,.28,.1,0,.5,3.12).box(F.dark,1,1,4.4,0,0,-1.4);for(const s of[-1,1])k.box(h.p,1.2,1.1,1.7,s*1.1,0,-.6).box(F.mid,1.2,1.1,1.7,s*1.1,0,-2.5).cyl(F.dark,.55,1.3,s*.9,0,-4.1,.4,14,Math.PI/2).cyl(h.g,.36,.1,s*.9,0,-4.8,.36,14,Math.PI/2);const g=k.out();g.scale.setScalar(.85);return g};
 
 /* ---------- camera: drag moves, wheel zooms, right-drag turns. `follow` keeps it on one drone ---------- */

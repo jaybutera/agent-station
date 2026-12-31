@@ -74,6 +74,10 @@ with sync_playwright() as p:
         wait(500)
     else:
         raise AssertionError('every finished agent is plugged in: %s, %s' % (n, g.evaluate('sig.volt')))
+    wrong = g.evaluate('''st.agents.filter(a=>a.model&&drones.has(a.id)&&drones.get(a.id).cls!=(/fable|mythos/.test(a.model)?'fable':/sonnet|haiku/.test(a.model)?'small':'opus')).map(a=>a.title)''')
+    assert not wrong, ('every ship shows its model', wrong)
+    size = g.evaluate('''()=>Object.fromEntries(['fable','opus','small'].map(c=>{const s=new THREE.Box3().setFromObject(agentGeo(c,color,true)).getSize(V(0,0,0));return[c,[s.x,s.y,s.z]]}))''')
+    assert size['small'][2] < size['opus'][2] / 2 < size['fable'][2] / 2 and size['fable'][0] < 2.4 and size['fable'][2] < 2.4, ('tiny, normal, slightly bigger, and all fit the dock', size)
     wrong = g.evaluate('''[...drones.values()].filter(d=>d.lamp.material!=STATUS[d.busy?'busy':d.hold?'hold':d.key]).map(d=>d.name)''')
     assert not wrong, ('every agent shows its status colour', wrong)
     if g.evaluate('st.facts.usage?.limits.length'):              # how much of the Claude plan is used: always on screen, details on a click, one tank each

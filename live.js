@@ -176,7 +176,9 @@ function ships(dt){for(const f of[...flights]){f.t+=dt;if(f.t<0)continue;f.g.vis
  if(u>9||f.stay&&land==1){wipe(f.g);flights.splice(flights.indexOf(f),1);f.stay?.()}}}
 
 const STATUS={busy:glow('#5dff96',1.25),hold:glow('#3aa8ff',1.5),ask:glow('#ff8a1c',1.5),cut:glow('#ff3a48',1.5),done:glow('#cfe0ea',1)};
-/* ---------- drones: big ones are agents, small ones are subagents ---------- */
+/* ---------- drones: big ones are agents, small ones are subagents. The hull is the model ---------- */
+function hullOf(d,cls,lead){const old=d.g;d.cls=cls;d.g=agentGeo(cls,color,lead);if(!lead)d.g.scale.setScalar(CLASS[cls].sub);d.low=CLASS[cls].low*d.g.scale.y;d.lamp=new T.Mesh(statusGeo(cls,lead),STATUS.done);d.beam=new T.Mesh(new T.CylinderGeometry(.05,.05,3,6),STATUS.done);d.beam.position.y=2.6;
+ d.g.add(d.lamp,hit(3,3,3,{drone:d}),d.beam);if(old){d.g.position.copy(old.position);d.g.rotation.copy(old.rotation);wipe(old)}world.add(d.g)}
 function sync(){if(!st.projects.length)return;
  if(!here||!st.projects.some(p=>p.name==here)){const w=mem('here');here=st.projects.some(p=>p.name==w)?w:st.projects[0].name;build()}
  if(sel&&!agent()){const o=st.agents.find(a=>a.pane&&a.pane==sel.pane);if(o){sel=null;drafts[o.id]=$('msg').value;$('msg').value='';return choose(o.id)}}
@@ -185,8 +187,9 @@ function sync(){if(!st.projects.length)return;
  const live=new Map;for(const a of mine())if(look4(a)){live.set(a.id,{a,to:up(a)&&a.to,key:busy(a)?a.stage||'write':holds(a)?'run':a.stop,name:a.title});for(const s of a.subs)if(s.live)live.set(a.id+'/'+s.id,{a,s,to:s.to,key:s.stage||'write',name:s.title})}
  for(const[id,d]of drones)if(!live.has(id)){untag(d.tag);if(d.ray){wipe(d.ray);wipe(d.tip)}const a=id.split('/')[0];/* only an agent that really ended in herdr burns; one that is merely hidden or renamed does not */
   if(d.pane&&!st.error&&!st.agents.some(x=>x.id==a||x.pane==d.pane))deorbit(d);else wipe(d.g);if(follow==d)follow=null;drones.delete(id)}
- for(const[id,x]of live){let d=drones.get(id);if(!d){d={id,seed:R()*9,pos:V(R()*6-3,12,R()*6-3)};d.g=droneGeo(color,!x.s);if(x.s)d.g.scale.setScalar(.8);d.lamp=new T.Mesh(statusGeo(!x.s),STATUS.done);d.g.add(d.lamp,hit(3,3,3,{drone:d}));world.add(d.g);d.beam=new T.Mesh(new T.CylinderGeometry(.05,.05,3,6),tint(color).g);d.beam.position.y=2.6;d.g.add(d.beam);
+ for(const[id,x]of live){let d=drones.get(id);if(!d){d={id,seed:R()*9,pos:V(R()*6-3,12,R()*6-3)};hullOf(d,classOf(x.s?x.s.model:x.a.model),!x.s);
    d.tag=tag('ag',()=>{const s=sel&&key(sel)==d.id;if(!s&&!wide()&&view.d>110)return null;/* the list names them */return s||d.at||d.haul||d.hold&&view.d<230||view.d<(d.key=='done'&&part.full?24:58)||(d.busy&&view.d<160)?{p:d.g.position.clone().add(V(0,d.busy||d.hold?4.4:1.6,0)),up:d.busy||!!d.hold,h:esc(cut(d.name,s?60:28))+(d.haul?`<small>${d.haul.what||'loading commit'}: ${esc(cut(d.haul.s,44))}</small>`:d.hold?`<small>waiting for: ${esc(cut(d.hold,38))}</small>`:d.at?`<small>${VERB[d.at.how]} ${esc(cut(d.at.name,40))}</small>`:'')}:null});drones.set(id,d);if(first)d.snap=true}
+  {const m=x.s?x.s.model:x.a.model;if(m&&classOf(m)!=d.cls)hullOf(d,classOf(m),!x.s)}
   d.want=x.to||null;d.key=x.key;d.name=x.name;d.pane=x.a.pane;d.busy=busy(x.a);d.hold=!x.s&&holds(x.a)?holdFor(x.a):'';d.beam.visible=d.busy;d.lamp.material=d.beam.material=STATUS[d.busy?'busy':d.hold?'hold':d.key]||STATUS.done}
  /* everyone keeps their place while others come and go */
  const n={};for(const d of drones.values()){const u=n[d.key]||(n[d.key]=new Set);if(d.nk!=d.key||u.has(d.n))d.n=null;else u.add(d.n)}
@@ -215,12 +218,12 @@ function charger(k,x){const z=-10,b=(m,w,h,d,X,y,Z,...o)=>k.box(m,w,h,d,x+X,y,Z,
  for(let i=0;i<5;i++)b(G.black,.2,.03,12.1,-3.6+i*2.4,.615,-.35);b(G.black,10,.03,.2,1.2,.615,-6.2);
  const l=new T.PointLight(ARC,1.1,24,2);l.position.set(x,6,z+2.4);world.add(l)}
 function charge(dt,t){const m=decks.find(m=>m.key=='done');if(!m)return;if(!calm)PLUG.color.copy(FAINT.color).multiplyScalar(3.2+Math.sin(t*1.7)*.6);
- const on=new Set;let top=24;for(const d of drones.values())if(d.key=='done'){top=Math.max(top,d.n);if(!d.at&&!d.haul&&d.pos.distanceTo(spot(d))<.08&&Math.abs(Math.sin(d.g.rotation.y))<.08)on.add(d.n)}
+ const on=new Set,reach=new Map;let top=24;for(const d of drones.values())if(d.key=='done'){top=Math.max(top,d.n);if(!d.at&&!d.haul&&d.pos.distanceTo(spot(d))<.08&&Math.abs(Math.sin(d.g.rotation.y))<.08){on.add(d.n);reach.set(d.n,d.cls=='small'?.54:0)}}
  part.full=on.size>10;const slots=((top/25|0)+1)*25,arms=part.arms||(part.arms=[]);
  while(arms.length<slots){const p=pad(arms.length),a=new Kit().box(G.dark,.98,.1,.1,-.47,.04,0).box(G.dark,.4,.17,.17,-.3,.02,0).box(G.black,.5,.05,.05,-.55,-.05,.07).box(G.dark,.16,.22,.26,-.88,-.03,0).out();put(a,m.pos.x+p.x+1.2,1.52+p.y,p.z-.45);a.rotation.z=-1.5;arms.push(a)}
  while(arms.length>slots)wipe(arms.pop());
- arms.forEach((a,i)=>{const to=on.has(i)?0:-1.5,v=to-a.rotation.z;a.rotation.z+=Math.sign(v)*Math.min(Math.abs(v),dt*3)});
- const lit=[...on].filter(i=>arms[i].rotation.z>-.05).sort((a,b)=>a-b),s=slots+':'+lit;if(sig.volt==s)return;sig.volt=s;if(part.volt)wipe(part.volt);const k=new Kit,has=new Set(lit),X=m.pos.x;
+ arms.forEach((a,i)=>{const to=reach.get(i)??-1.5,v=to-a.rotation.z;a.rotation.z+=Math.sign(v)*Math.min(Math.abs(v),dt*3)});
+ const lit=[...on].filter(i=>Math.abs(arms[i].rotation.z-reach.get(i))<.05).sort((a,b)=>a-b),s=slots+':'+lit;if(sig.volt==s)return;sig.volt=s;if(part.volt)wipe(part.volt);const k=new Kit,has=new Set(lit),X=m.pos.x;
  for(let f=1;f<slots/25;f++){const y=.55+f*FLOOR;for(const sx of[-1,1]){for(const sz of[-1,0,1])k.box(G.dark,.28,FLOOR,.28,X+sx*6.2,y-FLOOR/2,sz*6.2);for(const sz of[-1,1])k.box(G.dark,.1,.1,6.5,X+sx*6.2,y-FLOOR/2,sz*3.1,0,sz*.33)}for(const e of[-1,1])k.box(G.dark,12.7,.24,.24,X,y,e*6.2).box(G.dark,.24,.24,12.7,X+e*6.2,y,0);for(let r=0;r<5;r++)for(const e of[-.42,.42])k.box(G.dark,12.3,.12,.14,X,y,4.8-r*2.4+e)}
  for(let i=0;i<slots;i++){const p=pad(i),x=X+p.x,y=p.y,z=p.z,g=has.has(i)?PLUG:G.black;for(const e of[-1,1])k.box(G.dark,.2,.12,1.7,x+e*.78,.67+y,z).box(G.dark,.3,.2,.3,x+e*.78,.7+y,z+.62).box(G.dark,.3,.2,.3,x+e*.78,.7+y,z-.62);
   k.box(G.dark,1.4,.06,.24,x,.64+y,z).box(G.dark,.26,.3,.6,x+1.2,.75+y,z-.45).box(G.dark,.17,.72,.2,x+1.2,1.15+y,z-.45).box(g,.05,.3,.03,x+1.2,1.2+y,z-.335)}
@@ -228,7 +231,7 @@ function charge(dt,t){const m=decks.find(m=>m.key=='done');if(!m)return;if(!calm
  if(lit.length)k.box(PLUG,9.6,.03,.045,X+1.2,.632,-6.2);
  for(let i=0;i<24;i++)k.box(i<lit.length?PLUG:G.black,.34,.09,.04,X+(i%2?.24:-.24),4.35+(i>>1)*.52,-8.87);
  k.box(G.dark,1.1,6.7,.12,X,7.2,-8.95);part.volt=k.out();world.add(part.volt)}
-const spot=d=>{if(d.key=='done')return pad(d.n).add(V(decks.find(m=>m.key=='done').pos.x,1.04,0));const n=d.n,p=decks.find(m=>m.key==d.key).pos;return d.key=='write'?V(p.x-2.7+(n%3)*2.7,1.75+(n/6|0)*4,p.z-1.3+((n/3|0)%2)*2.6):d.key in IDLE?V(p.x-4.8+(n%5)*2.4,1.5+(n/25|0)*2,p.z+4.8-((n/5|0)%5)*2.4):V(p.x-4.4+(n%5)*2.2,2,p.z+4.2+(n/5|0)*2.2)};
+const spot=d=>{if(d.key=='done')return pad(d.n).add(V(decks.find(m=>m.key=='done').pos.x,d.cls=='small'?.83:1.04,d.cls=='small'?-.15:0));const n=d.n,p=decks.find(m=>m.key==d.key).pos;return d.key=='write'?V(p.x-2.7+(n%3)*2.7,1.75+(n/6|0)*4,p.z-1.3+((n/3|0)%2)*2.6):d.key in IDLE?V(p.x-4.8+(n%5)*2.4,1.5+(n/25|0)*2,p.z+4.8-((n/5|0)%5)*2.4):V(p.x-4.4+(n%5)*2.2,2,p.z+4.2+(n/5|0)*2.5)};
 /* ---------- visits: an agent flies to the object its latest tool call names, and works on it there ---------- */
 const VERB={read:'reading',write:'writing to',run:'running in'};
 /* where that object is at this station right now, or null if it is not here */
@@ -238,7 +241,7 @@ function place(o,d){if(!o)return null;if(o.kind=='tree')return sig.docked?.get(o
  return kind!='research'?null:o.kind=='towers'?V(-11,6.5,28):o.kind=='yard'?V(34,3,28):o.kind=='cargo'?V(66,4,30):null}
 /* ---------- a commit: a crate comes up through the hatch at the workshop, and the agent that made it sets it down in its place on the worktree's ship,
    or in the freighter if it was made in a main folder. With no agent (you made it yourself) the tug parked there does it ---------- */
-const HATCH=V(36,.92,4.5),PARK=V(40.6,1.03,5),grip=d=>.315*d.g.scale.y+CR[1]/2;
+const HATCH=V(36,.92,4.5),PARK=V(40.6,1.03,5),grip=d=>(d.low||.315)+CR[1]/2;
 const dest=h=>{if(h.key.startsWith('deal:')){const i=aboard().findIndex(c=>'deal:'+c.id==h.key);return i<0||sig.cl!='in'?null:cradle(i).add(CLIENT)}if(h.key=='cargo')return part.ship?hold(Math.min(sig.load,263)).add(part.ship.position):null;const t=sig.list?.find(t=>t.path==h.key),p=sig.docked?.get(h.key);return t&&p&&!coming.has(h.key)?slot(t,Math.min(onShip(t),71)).add(p):null};
 function newCommits(){for(const c of st.commits||[]){if(known.has(c.id))continue;known.add(c.id);const r=(st.projects.find(p=>p.name==here)?.repos||[]).map(x=>x.split('/').pop());if(first||calm||jump||!r.includes(c.repo)||kind!='research'||hauls.length>5)continue;
   const key=c.main?'cargo':c.path;if(!c.main&&!sig.docked?.has(key))continue;pend.set(key,(pend.get(key)||0)+1);hauls.push({key,s:c.s,by:c.by,d:null,step:0,up:0,t:0})}}
@@ -308,21 +311,26 @@ function begin(c,m){const{t,from,to}=m,a=berth(from,sig.cap),b=berth(to,sig.cap)
  j.draw=()=>{if(j.g)wipe(j.g);const n=sig.list.find(x=>x.path==j.path)||j.t,k=new Kit;shipAt(k,n,V(0,0,0));j.g=k.out();j.g.add(hit(3.6,1.5,Math.max(4.4,shipL(n)+1),{tree:n}));j.g.position.copy(j.pos);world.add(j.g)};
  j.end=()=>{if(j.g)wipe(j.g);for(const l of j.loose)wipe(l.g);wipe(j.was.g);wipe(j.new.g);c.job=null};refresh();return j}
 function*comeOut(b,y,face){if(!b.home)return;const h=b.home;b.home=null;yield*travel(b,b.type=='paint'?[V(OUT+.4,.635,h.z)]:[V(h.x,1.35,h.z),V(OUT,1.35,h.z),V(OUT,y,h.z)],b.type=='paint'?4:6,face)}
-function*goHome(b,y){if(b.home)return;const h=b.bay;if(b.type=='paint')yield*travel(b,[V(b.pos.x,.635,LANE),V(OUT+.4,.635,LANE),V(OUT+.4,.635,h.z)],9);else yield*travel(b,[above(b.pos,y),V(OUT,y,h.z)],16);yield*square(b,Math.PI/2);yield*travel(b,b.type=='paint'?[h]:[V(OUT,1.35,h.z),V(h.x,1.35,h.z),h],3.5,Math.PI/2);b.home=h}
+function*goHome(b,y,gate,n){if(b.home)return;const h=b.bay;if(b.type=='paint')yield*travel(b,[V(b.pos.x,.635,LANE),V(OUT+.4,.635,LANE),V(OUT+.4,.635,h.z)],9);else{yield*travel(b,[above(b.pos,y),V(OUT,y,h.z)],16);if(gate)yield*meet(gate,'home',n,true)}yield*square(b,Math.PI/2);yield*travel(b,b.type=='paint'?[h]:[V(OUT,1.35,h.z),V(h.x,1.35,h.z),h],3.5,Math.PI/2);b.home=h}
 function*lifter(b,j,y){yield*comeOut(b,y,Math.PI/2);const t=j.t,o=V(b.s*1.2,.27,-shipL(t)*.17),down=j.a.clone().add(o);
  yield*travel(b,[above(b.pos,y),above(down,y)],16);yield*square(b,0);yield*travel(b,[down],5,0);yield*pause(.5);j.grip++;
  while(!j.down&&!j.dead){yield;b.pos.copy(j.pos).add(o)}yield*pause(.5);j.off++;yield*travel(b,[above(b.pos,y)],6,0)}
 function*hull(j,y){while((j.grip<2||!j.painted)&&!j.dead)yield;if(j.dead)return;yield*travel(j,[above(j.a,y-1)],3.2,0);j.up=true;yield*travel(j,[above(j.b,y-1)],9,0);yield*travel(j,[j.b],2.8,0);j.down=true}
-function*grabber(b,j,y,i){if(!j.loose.length)return;yield*pause(i*.5);yield*comeOut(b,y,0);const wait=p=>V(p.x+(i-1)*1.3,y,p.z+shipL(j.t)/2+2);yield*travel(b,[above(b.pos,y),wait(j.a)],14,0);while(!j.down&&!j.dead)yield;
- while(!j.dead&&j.next<j.loose.length){const l=j.loose[j.next++],up=V(0,.18,0),from=V(j.a.x,0,j.a.z).add(l.s).add(up),to=V(j.b.x,0,j.b.z).add(l.s).add(up);yield*travel(b,[above(b.pos,y),above(from,y),from],15,0);yield*square(b,0);yield*pause(.25);b.load=l;if(j.next==j.loose.length)j.last=true;yield*travel(b,[above(from,y),above(to,y),to],15,0);yield*pause(.2);b.load=null;j.left--}
- yield*travel(b,[above(b.pos,y),wait(j.b).setY(y)],14,0)}
+/* wait until n of them have got this far */
+function*meet(o,key,n,always){key='met '+key;o[key]=(o[key]||0)+1;while(o[key]<n&&(always||!o.dead))yield}
+/* they work as a team: across together, each on its own level, and up or down only when all are in place, so none flies through another */
+function*grabber(b,j,y,i){const N=j.loose.length,team=Math.min(3,N);if(i>=N)return;yield*pause(i*.5);yield*comeOut(b,y,0);yield*meet(j,'out',team,true);const wait=p=>V(p.x+(i-1)*1.3,y,p.z+shipL(j.t)/2+3.4);yield*travel(b,[above(b.pos,y),wait(j.a)],14,0);while(!j.down&&!j.dead)yield;
+ for(let q=i;q<N&&!j.dead;q+=3){const l=j.loose[q],n=Math.min(3,N-q+i),up=V(0,.18,0),from=V(j.a.x,0,j.a.z).add(l.s).add(up),to=V(j.b.x,0,j.b.z).add(l.s).add(up),m=k=>meet(j,k+(q-i),n);
+  yield*travel(b,[above(from,y)],15,0);yield*square(b,0);yield*m('a');if(j.dead)break;yield*travel(b,[from],9,0);yield*pause(.25);b.load=l;yield*travel(b,[above(from,y)],9,0);yield*m('b');
+  yield*travel(b,[above(to,y)],15,0);yield*m('c');if(j.dead)break;yield*travel(b,[to],9,0);yield*pause(.2);b.load=null;j.left--;yield*travel(b,[above(to,y)],9,0);yield*m('d')}
+ b.load=null;yield*travel(b,[above(b.pos,y)],14,0);yield*meet(j,'end',team,true);yield*travel(b,[wait(j.b)],14,0)}
 function*painter(b,j){yield*comeOut(b,0,Math.PI/2);const drive=p=>[V(b.pos.x,.635,LANE),V(p.x,.635,LANE),p],lap=function*(r,mark){let s=0;while(s<r.all&&!j.dead){const dt=yield;s=Math.min(r.all,s+dt*5.5);const p=r.at(s),q=r.at(Math.min(r.all-.001,s+.05));if(q.distanceTo(p)>.01)turn(b,Math.atan2(q.x-p.x,q.z-p.z),dt*2.5);b.pos.copy(p);mark(s)}};
  yield*travel(b,drive(j.new.at(0)),11);yield*lap(j.new,s=>j.new.set(0,s));j.painted=true;yield*travel(b,drive(j.was.at(0)),11);while((!j.up||j.left)&&!j.dead)yield;yield*lap(j.was,s=>j.was.set(s,j.was.all));yield*travel(b,[V(b.pos.x,.635,LANE)],8)}
 function*foreman(c){const all=function*(l){const g=l.map(x=>({x}));for(const e of g)e.end=e.x.next().done;while(g.some(e=>!e.end)){const dt=yield;for(const e of g)if(!e.end)e.end=e.x.next(dt).done}};
  for(;;){yield*pause(c.rest);while(!nextMove())yield*pause(1.5);yield*pause(4+R()*8);if(!nextMove())continue;
   c.open=true;while(c.door.position.y>-1.35)yield;
   for(let n=0,m;n<8&&(m=nextMove());n++){const j=begin(c,m),y=cruise()+1;yield*all([hull(j,y),...c.lift.map(b=>lifter(b,j,y)),...c.grab.map((b,i)=>grabber(b,j,y+2.2+i*.8,i)),painter(c.paint[0],j)]);j.end();sig.trees='';refresh()}
-  const y=cruise()+1;yield*all([...c.lift.map(b=>goHome(b,y)),...c.grab.map((b,i)=>goHome(b,y+2.2+i*.8)),goHome(c.paint[0])]);c.open=false;c.rest=45+R()*60}}
+  const y=cruise()+1,gate={},n=c.grab.filter(b=>!b.home).length;yield*all([...c.lift.map(b=>goHome(b,y)),...c.grab.map((b,i)=>goHome(b,y+2.2+i*.8,gate,n)),goHome(c.paint[0])]);c.open=false;c.rest=45+R()*60}}
 function newCrew(){const c=part.crew={rest:15,open:false,t:0};for(const type in BAY)c[type]=BAY[type].map((p,i)=>{const b=machine(type,i?1:-1);b.bay=b.home=p;b.pos.copy(p);b.g.rotation.y=Math.PI/2;b.g.position.copy(p);world.add(b.g);return b});
  const k=new Kit;for(let i=0;i<5;i++)k.box(i%2?G.dark:G.hull,.18,.5,7.2,0,-1+i*.5,0);c.door=k.out();put(c.door,SHED.x+2.75,1.9,SHED.z);c.all=[...c.paint,...c.grab,...c.lift];c.boss=foreman(c);c.boss.next()}
 function runCrew(dt){const c=part.crew;if(!c||calm)return;c.t+=dt;const to=c.open?-1.4:1.9,d=to-c.door.position.y;c.door.position.y+=Math.sign(d)*Math.min(Math.abs(d),dt*2.2);const j=c.job;if(j&&!sig.berths.has(j.path))j.dead||(j.dead=true,wipe(j.g),j.loose.forEach(l=>l.g.visible=false));
@@ -401,9 +409,10 @@ function choose(id,far){const[a,sub]=id.split('/');if(!st.agents.some(x=>x.id==a
  const x=st.agents.find(x=>x.id==a);mark();sel={id:a,sub,pane:x.pane,from:0,to:null,};pinned.add(a);board(false);map(false);yard(false);if(x.project&&x.project!=here){if(!far)warp(x.project)}
  shutShip();$('term').hidden=false;$('log').innerHTML='<p>Loading the log</p>';$('msg').value=drafts[id]||'';grow();sync();look(id)
  load(sel);if(wide())$('msg').focus({preventScroll:true})}
+const modelName=m=>{const x=/^claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?/.exec(m||'');return x?x[1][0].toUpperCase()+x[1].slice(1)+' '+x[2]+(x[3]?'.'+x[3]:'')+', ':''};
 function head(){const a=agent();if(!a)return;const s=sel.sub&&a.subs.find(s=>s.id==sel.sub);
  $('tt').textContent=s?s.title:a.title;const w=a.status=='working';
- $('ts').textContent=(s?'Subagent of '+a.title+(s.live?', '+(s.doing||'thinking'):', finished'):(w?(a.doing||'thinking'):a.status=='blocked'?'asking you something':holds(a)?'waiting for: '+holdFor(a):WHY[a.stop]+', '+(ago(a.at)=='now'?'just now':ago(a.at)+' ago')));
+ $('ts').textContent=modelName((s||a).model)+(s?'Subagent of '+a.title+(s.live?', '+(s.doing||'thinking'):', finished'):(w?(a.doing||'thinking'):a.status=='blocked'?'asking you something':holds(a)?'waiting for: '+holdFor(a):WHY[a.stop]+', '+(ago(a.at)=='now'?'just now':ago(a.at)+' ago')));
  const o=`<option value="">Main log</option>`+a.subs.map(s=>`<option value="${esc(s.id)}">${s.live?'Running: ':'Subagent: '}${esc(s.title)}</option>`).join('');if($('subs').dataset.h!=o){$('subs').innerHTML=o;$('subs').dataset.h=o}$('subs').value=sel.sub||'';$('subs').hidden=!a.subs.length;const v='<option value="">Not in the game</option>'+st.projects.map(p=>`<option>${esc(p.name)}</option>`).join('');if($('mv').dataset.h!=v){$('mv').innerHTML=v;$('mv').dataset.h=v}if(document.activeElement!=$('mv'))$('mv').value=a.project||'';$('as').textContent=a.aside?'Bring back':'Set aside';$('as').disabled=w;
  {const w=(a.trees||[]).map(p=>(st.facts.trees||[]).find(t=>t.path==p)).filter(Boolean),h=w.length?`<label>Worktree${w.length>1?'s':''}</label>`+w.map(t=>`<button data-wt="${esc(t.path)}" title="${esc((t.branch||'No branch')+', '+t.path)}">${esc(cut(t.title||t.branch||t.name,44))}</button>`).join(''):'';if($('wt').dataset.h!=h){$('wt').innerHTML=h;$('wt').dataset.h=h}$('wt').hidden=!h}
  const t=$('to');$('msg').disabled=$('f').lastChild.disabled=!!a.away;$('hd').disabled=$('off').disabled=!a.can;

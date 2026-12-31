@@ -11,9 +11,12 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_panes.py        # which session a herdr pane holds
     python3 -B test_waits.py        # an agent with a running task is waiting, not finished
     python3 -B test_commits.py      # new commits are noticed, counted and credited to the right agent
+    python3 -B test_sort.py         # which station a new agent goes to
+    python3 -B test_models.py       # which model an agent runs on, which picks its ship
     python3 -B test_usage.py        # the Claude plan's limits, from Claude Code's cache
     python3 -B test_phone.py        # only the owner's own phone gets in over Tailscale
     python3 -B test_contracts.py    # a contract pays on proof, misses its deadline, or is signed off by hand; when the watcher may look
+    python3 -B test_trust.py        # Claude's question whether to trust a folder is answered with Yes
     sh phone.sh                     # opens it to the phone and prints the address; `sh phone.sh off` stops that
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
     uv run --no-project --with playwright python test_mobile.py [screenshot folder] # the phone layout, by touch
@@ -28,7 +31,8 @@ Run all tests before committing. When a change is visual, take screenshots and l
 - `trees.py`: the worktree scan, what depends on each one, and closing. Also a command: `python3 -B trees.py close <folder>`.
 - `contracts.py`: the contract store, the checks on what the client writes, and the proofs (`merged`, `ran`).
 - `engine.js`: planet, materials, block shapes, camera, sound. `live.js`: stations, drones, panels, warp. `live.html`: markup and styles.
-- `projects.json`: stations and the rules that sort agents into them.
+- `projects.json`: stations and the rules that sort agents into them. An agent no rule knows joins the station of an agent in
+  the same herdr workspace (`join` in `server.py`), so a branched session always gets a ship.
 - `lib/`: three.js r147, vendored. `mockup/`: the first fake-data prototype, not served.
 - Not in git: `contracts.json` (your goals, offers, contracts and the wallet: never delete it), `state.json` (agents moved or set aside), `trees-seen.json` and `trees-about.json` (caches),
   `kept/` (files saved from closed worktrees, which may be the only copy: never delete it).
@@ -93,7 +97,9 @@ light only as thin lines, small windows and navigation lights. Large glowing sha
 mirrored pairs of props look like toys: a gauge is a slit in a real machine, and machines stand together where they would be built. No icons, signs, neon rims or bright toy colours.
 
 Colour carries meaning, so it must read from the overview. Agents have pale hulls and a status plate in the list's colours (green
-working, blue waiting for a task, orange asking you, red stopped, grey finished). Each dock has its own deck tone. A worktree's berth
+working, blue waiting for a task, orange asking you, red stopped, grey finished). The hull is the model that wrote the last reply
+(`agentGeo`): Fable a twin-boom cruiser, Opus the four-rotor drone, Sonnet and Haiku a tiny courier. A subagent is a small copy. A new hull must
+fit a charging cradle: under 2.4 long and wide, with a place for the boom to plug in (`charge`). Each dock has its own deck tone. A worktree's berth
 is painted orange if work exists only on this Mac, the station's colour if it is unmerged but pushed, grey if nothing is left to merge.
 
 ## Worktree ships and commits
