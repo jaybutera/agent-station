@@ -76,6 +76,14 @@ with sync_playwright() as p:
         raise AssertionError('every finished agent is plugged in: %s, %s' % (n, g.evaluate('sig.volt')))
     wrong = g.evaluate('''[...drones.values()].filter(d=>d.lamp.material!=STATUS[d.busy?'busy':d.hold?'hold':d.key]).map(d=>d.name)''')
     assert not wrong, ('every agent shows its status colour', wrong)
+    if g.evaluate('st.facts.usage?.limits.length'):              # how much of the Claude plan is used: always on screen, details on a click, one fuel column each
+        assert g.is_visible('#fu') and g.inner_text('#fu').count('%') >= 1, 'the usage meter is at the top'
+        g.click('#fu')
+        shot('usage')
+        assert g.is_visible('#fuel') and 'Resets in' in g.inner_text('#fb'), g.inner_text('#fb')
+        g.click('#fx')
+        got = g.evaluate('''()=>{const u=st.facts.usage,was=u.limits,out=[];for(const p of [10,80,95]){u.limits=[{...was[0],pct:p}];fuel();tanks();out.push([$('fu').innerText.includes(p+'%'),!!$('fu').querySelector('.warn'),!!$('fu').querySelector('.bad'),!!part.tank])}u.limits=was;fuel();tanks();return out}''')
+        assert got == [[True, False, False, True], [True, True, False, True], [True, False, True, True]], ('it turns orange, then red', got)
     for button, panel in (('#ops', '#board'), ('#bw', '#yard'), ('#bm', '#map')):
         g.click(button)
         wait(700)

@@ -11,6 +11,7 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_panes.py        # which session a herdr pane holds
     python3 -B test_waits.py        # an agent with a running task is waiting, not finished
     python3 -B test_commits.py      # new commits are noticed, counted and credited to the right agent
+    python3 -B test_usage.py        # the Claude plan's limits, from Claude Code's cache
     python3 -B test_phone.py        # only the owner's own phone gets in over Tailscale
     sh phone.sh                     # opens it to the phone and prints the address; `sh phone.sh off` stops that
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
@@ -36,6 +37,13 @@ Run all tests before committing. When a change is visual, take screenshots and l
   (`waits` in `server.py`). It never goes to the Finished dock then, and does not count as idle.
 - Commands come from the process list: a child of Claude that loaded a shell snapshot. Do not use the log for this, it can miss an end.
   A command where every program at the bottom only listens on a port is a dev server, which nobody waits for.
+
+## Claude usage
+
+The meter at the top, its panel and the fuel columns beside the core show the limits of the user's Claude plan. The numbers are in
+`cachedUsageUtilization` in `~/.claude.json`, which Claude Code only refreshes when asked, so `usage` in `server.py` runs `claude -p /usage` when they
+are five minutes old and a page is open. That uses no model and costs nothing. It is not documented and may change with an update: the last
+reading then fades and shows its age. Never read the login token to ask the API directly.
 
 ## On the phone
 

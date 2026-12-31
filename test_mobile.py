@@ -13,7 +13,7 @@ with sync_playwright() as p:
         g.on('console', lambda m: bad.append(m.text) if m.type == 'error' else None)
         g.on('pageerror', lambda e: bad.append(str(e)))
         g.goto('http://127.0.0.1:%s/' % os.environ.get('PORT', 8795))
-        g.wait_for_function('st.agents.length&&(st.facts.trees||[]).length', timeout=30000)
+        g.wait_for_function('typeof st=="object"&&st.agents.length&&(st.facts.trees||[]).length', timeout=30000)
         g.wait_for_timeout(2500)
         snap = lambda n: OUT and g.screenshot(path=os.path.join(OUT, 'phone-%d-%s.png' % (w, n)))
         snap('home')

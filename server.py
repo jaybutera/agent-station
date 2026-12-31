@@ -672,6 +672,45 @@ def summarise(path):
         return d[path]['s']
 
 
+# ---------- how much of the Claude plan is used ----------
+CLAUDE = os.path.expanduser('~/.claude.json')    # Claude Code keeps the answer of its last usage check here
+asked = {'busy': False, 'at': 0}
+
+
+def limits(d, now):
+    """The plan's limits out of Claude Code's own cache. A window that has already reset is left out until the next check."""
+    c = d.get('cachedUsageUtilization') or {}
+    u, out = c.get('utilization') or {}, []
+    for l in u.get('limits') or []:
+        end = l.get('resets_at') and datetime.fromisoformat(l['resets_at']).timestamp()
+        pct = l.get('percent_precise', l.get('percent'))
+        if pct is None or end and end <= now:
+            continue
+        week = l.get('group') == 'weekly'
+        only = ((l.get('scope') or {}).get('model') or {}).get('display_name')
+        out.append({'name': only or ('Week' if week else '5 hours'), 'model': only, 'pct': pct, 'end': end, 'span': 7 * DAY if week else 5 * 3600})
+    x = u.get('extra_usage') or {}
+    unit = 10 ** (x.get('decimal_places') or 0)
+    extra = x and {'on': bool(x.get('is_enabled')), 'why': x.get('disabled_reason'), 'used': (x.get('used_credits') or 0) / unit, 'max': x.get('monthly_limit') and x['monthly_limit'] / unit, 'cur': x.get('currency') or ''}
+    return {'at': (c.get('fetchedAtMs') or 0) / 1000, 'limits': out, 'extra': extra or None}
+
+
+def usage(now):
+    """Read the cache, and have Claude Code check again when it is five minutes old. `/usage` is answered without a model, so asking uses nothing up."""
+    d = limits(json.load(open(CLAUDE)), now)
+    if now - d['at'] > 300 and now - asked['at'] > 120 and not asked['busy']:
+        asked.update(busy=True, at=now)
+        def go():
+            try:
+                subprocess.run(['claude', '-p', '/usage', '--safe-mode', '--strict-mcp-config', '--no-session-persistence'], stdin=subprocess.DEVNULL, capture_output=True, timeout=60, cwd=HERE)
+            except Exception as e:
+                print('No usage check:', str(e)[:200], flush=True)
+            finally:
+                asked['busy'] = False
+        threading.Thread(target=go, daemon=True).start()
+    return d
+
+
 def facts(now):
     """Backtests, code pushes and videos. Refreshed every five seconds; a source that is down is left out."""
     if now - slow[0] < 5:
@@ -696,6 +735,10 @@ def facts(now):
         vids = [[c.strip() for c in l.strip('| ').split('|')] for l in rows.splitlines() if l.startswith('| ') and not l.startswith('| Video')]
         f['videos'] = {'as_of': rows.split('\n')[0].strip(), 'public': [{'title': v[0], 'id': v[1], 'views': int(v[3].replace(',', '') or 0)} for v in vids if len(v) > 3 and v[3].replace(',', '').isdigit()],
                        'cuts': sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(yt + '/videos/*/video.mp4'))}
+    except Exception:
+        pass
+    try:
+        f['usage'] = usage(now)
     except Exception:
         pass
     trees.refresh()                       # in the background, at most every ten minutes

@@ -63,7 +63,7 @@ function build(){
   tag('',()=>{const v=st.facts.videos;return v?{p:V(0,6.5,26),h:`Finished cuts <b>${v.cuts.length}</b>`}:null})}
  if(kind=='market')plat(k,0,28,46,14,h,'#3b444c');
  world.add(k.out());tag('sec',()=>view.d>70?{p:V(0,20,0),h:`<b style="color:${color}">${esc(here)}</b>`}:null);
- refresh()}
+ TANK.forEach(([x,z],i)=>tag('',()=>{const l=view.d<150&&st.facts.usage?.limits[i];return l?{p:V(x,15.4,z),h:`Claude ${l.model?esc(l.model)+' ':''}${l.span>9e4?'this week':'this session'} <b>${pc(l)}</b> used`}:null}));refresh()}
 
 /* one parked ship per open worktree. A box on it is a commit that is not in master: orange is only on this Mac, the station's colour is on GitHub too.
    Loose red pieces in front and a red beacon are files not committed. Longer means more disk. A lit window means something uses it.
@@ -89,8 +89,22 @@ const loose=t=>Math.min(t.edits||0,12),looseAt=(t,i)=>V(-.9+(i%4)*.62,.86,shipL(
 const berthCols=n=>Math.max(19,Math.ceil(n/3)),coming=new Set;
 const berth=(i,n)=>{const c=berthCols(n);return V(-11+(i%c)*80/(c-1),1.7,47+(i/c|0)*6.8)};
 const remember=()=>keep('berths-'+here,{cap:sig.cap,at:[...sig.berths]});
+/* ---------- how much of the Claude plan is used: the meter at the top, its panel, and a fuel column beside the core for each limit ---------- */
+const level=l=>l.pct>=90?'bad':l.pct>=75?'warn':'',gone=l=>l.end?Math.max(0,Math.min(1,1-(l.end-Date.now()/1000)/l.span)):null,pc=l=>Math.ceil(l.pct)+'%'/* rounded up, as /usage does */;
+const bar=l=>`<i class="bar"><i style="width:${Math.min(100,l.pct)}%"></i>${l.end?`<u style="left:${gone(l)*100}%"></u>`:''}</i>`.replace('<i class="bar">','<span class="bar">').replace(/<\/i>$/,'</span>');
+const until=s=>{const m=Math.max(0,s-Date.now()/1000)/60;return m<90?`${Math.ceil(m)} min`:m<2880?`${Math.round(m/60)} hours`:`${Math.round(m/1440)} days`};
+function fuel(){const u=st.facts.usage,b=$('fu'),l=u?.limits||[];b.hidden=!l.length;if(!l.length){if(!$('fuel').hidden)sheet('fuel',false);return}
+ const top=l.reduce((a,x)=>x.pct>a.pct?x:a),old=Date.now()/1000-u.at>1800;b.className=old?'old':'';b.title='Claude usage. The thin line is how much of the time has passed.';
+ const h=l.map(x=>`<span class="${x==top?'top ':''}${level(x)}">${esc(x.name)} ${bar(x)}<b>${pc(x)}</b></span>`).join('');if(sig.fu!=h)b.innerHTML=sig.fu=h;if($('fuel').hidden)return;
+ const x=u.extra,money=n=>n.toLocaleString(undefined,{style:'currency',currency:x.cur||'USD'});
+ $('fb').innerHTML=l.map(x=>{const g=gone(x),end=g>.1&&x.pct/g;return`<div class="${level(x)}"><h3><span>${x.model?`${esc(x.model)}, this week`:x.span>9e4?'This week, all models':'This 5 hour session'}</span><span>${pc(x)} used</span></h3>${bar(x)}<p>${x.end?`Resets in ${until(x.end)}, ${new Date(x.end*1000).toLocaleString(undefined,{weekday:'long',hour:'numeric',minute:'2-digit'})}. ${Math.round(g*100)}% of the time has passed.`:''}${end?end>=100?' <b>At this rate it runs out before the reset.</b>':` At this rate it ends at about ${Math.round(end)}%.`:''}</p></div>`}).join('')
+  +(x?`<div><h3><span>Extra usage</span><span>${x.on?'On':'Off'}</span></h3><p>${x.on?'':x.why=='out_of_credits'?'Out of credits, so work stops at a limit. ':'Work stops at a limit. '}${money(x.used)} spent${x.max?` of ${money(x.max)} a month`:''}.</p></div>`:'')+`<p>${old?'This is old: the last check that worked was ':'Checked '}${ago(u.at)=='now'?'just now':ago(u.at)+' ago'}.</p>`}
+const TANK=[[-9.4,-5.6],[9.4,-5.6],[-9.4,-9.4],[9.4,-9.4]],FUEL={'':glow('#8fd8f5',.95),warn:glow('#ff8a1c',1.4),bad:glow('#ff3a48',1.5)};
+function tanks(){const l=(st.facts.usage?.limits||[]).slice(0,4),n=l.map(x=>Math.max(0,Math.ceil((100-x.pct)/5))),s=l.map((x,i)=>x.name+n[i]+level(x)).join();if(sig.tank==s)return;sig.tank=s;if(part.tank)wipe(part.tank);const k=new Kit;
+ l.forEach((x,i)=>{const[X,Z]=TANK[i],m=FUEL[level(x)];k.box(G.dark,3.2,.9,3.2,X,0,Z).box(G.hull,2.6,.7,2.6,X,.7,Z).box(G.dark,Math.abs(X)-4,.5,.6,X/2+Math.sign(X)*2,-.3,Z).cyl(G.dark,1.05,.5,X,1.25,Z,.95,14).cyl(G.hull,1.05,.6,X,12,Z,.7,14).cyl(G.dark,.07,1.8,X+.2,13.1,Z,.03,6).box(NAV,.1,.1,.1,X+.2,14,Z);
+  for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])k.box(G.dark,.16,10.4,.16,X+a*.78,6.6,Z+b*.78);for(let q=0;q<20;q++){k.cyl(q<n[i]?m:G.black,.68,.36,X,1.76+q*.51,Z,.68,14);if(q%5==4&&q<19)k.cyl(G.hull,.98,.12,X,2.015+q*.51,Z,.98,14)}});part.tank=k.out();world.add(part.tank)}
 /* counts that change while you watch */
-function refresh(){const w=st.work[here],F=st.facts;(part.hours||[]).forEach((b,i)=>{const m=w?.hours[i]||0;b.material=hourMat[m?m<8?1:m<30?2:3:0]});
+function refresh(){const w=st.work[here],F=st.facts;tanks();(part.hours||[]).forEach((b,i)=>{const m=w?.hours[i]||0;b.material=hourMat[m?m<8?1:m<30?2:3:0]});
  if(kind=='research'&&F.backtests){const b=F.backtests;part.towers.forEach((t,i)=>{t.l.visible=i<b.running.length;t.o.visible=!t.l.visible});
   const s=b.week.map(j=>j.id).join()+'|'+b.queued;if(sig.yard!=s){const old=sig.ids;if(old)b.week.filter(j=>!old.has(j.id)).slice(0,3).forEach((_,i)=>fly({small:true,pad:V(34,6,28),wait:3,delay:i*2}));sig.ids=new Set(b.week.map(j=>j.id));sig.yard=s;
    if(part.yard)wipe(part.yard);const k=new Kit;b.week.slice().reverse().slice(0,168).forEach((j,i)=>{const c=i%14,r=(i/14|0)%4,y=i/56|0;crate(k,!j.ok?'#c2414d':j.r>0?color:'#8d8a82',2.3,1.45,2.7,34-17.5+c*2.7,1.4+y*1.55,28-5+r*3.3,i)});
@@ -137,7 +151,7 @@ function sync(){if(!st.projects.length)return;
  /* everyone keeps their place while others come and go */
  const n={};for(const d of drones.values()){const u=n[d.key]||(n[d.key]=new Set);if(d.nk!=d.key||u.has(d.n))d.n=null;else u.add(d.n)}
  for(const d of drones.values())if(d.n==null){let i=0;while(n[d.key].has(i))i++;n[d.key].add(i);d.n=i;d.nk=d.key}
- newCommits();refresh();const g=st.agents.filter(a=>a.project),w=waiting();$('s1').innerHTML=`<b>${g.filter(busy).length}</b> working${g.filter(holds).length?`, <b>${g.filter(holds).length}</b> waiting for a task`:''}`;$('ops').innerHTML=`Operations${w.length?` <b>${w.length} idle</b>`:''}`;$('where').textContent=here;$('err').textContent=st.error||'';
+ newCommits();refresh();fuel();const g=st.agents.filter(a=>a.project),w=waiting();$('s1').innerHTML=`<b>${g.filter(busy).length}</b> working${g.filter(holds).length?`, <b>${g.filter(holds).length}</b> waiting for a task`:''}`;$('ops').innerHTML=`Operations${w.length?` <b>${w.length} idle</b>`:''}`;$('where').textContent=here;$('err').textContent=st.error||'';
  rows();head();const wt=st.facts.trees||[],ww=wt.filter(t=>t.state=='work').length;$('bw').innerHTML=`Worktrees${ww?` <b>${ww} unfinished</b>`:''}`;if(!$('board').hidden)drawBoard();if(!$('map').hidden)drawMap();first=false}
 /* ---------- the finished dock is where agents recharge: 25 cradles on a floor, each with a boom that plugs into the agent on it. More floors open when it is full.
    Power comes from the reactor behind it. A conduit in the deck is lit only as far as the agents it feeds, and the gauge on the reactor shows one tick for each, up to 24 ---------- */
@@ -403,7 +417,7 @@ $('new').onsubmit=async e=>{e.preventDefault();const text=$('nx').value.trim(),g
 $('nw').onclick=()=>openNew();$('nc').onclick=()=>sheet('new',false);$('nx').onkeydown=e=>{if(e.key=='Enter'&&(e.metaKey||e.ctrlKey))$('new').requestSubmit()};
 /* what the cargo ship is carrying */
 function openCargo(){const c=st.facts.code;if(!c)return;$('cb').innerHTML=c.branches.map(b=>`<tr><td><b>${esc(b.branch)}</b><small>${esc(b.repo)}, ${esc(b.dir)}</small></td><td>${b.n}</td><td>${ago(b.at)}</td></tr>`).join('');$('co').textContent=c.other?c.other+' more unpushed commits sit on local branches with no worktree. They are not on the ship.':'';sheet('new',false);sheet('cargo',true)}
-$('cx').onclick=()=>sheet('cargo',false);
+$('cx').onclick=()=>sheet('cargo',false);$('fu').onclick=()=>{sheet('fuel',true);fuel()};$('fx').onclick=()=>sheet('fuel',false);
 /* ---------- worktrees: work that never reached master, and folders that can go ---------- */
 let yd=null,yardHtml='',shutting=[],confirmed=null;const gb=k=>k<1e3?k+' KB':k<1e6?(k/1e3|0)+' MB':(k/1e6).toFixed(1)+' GB',num=(n,w)=>n+' '+w+(n==1?'':'s'),freeKb=t=>Math.max(0,t.kb-t.ownkb);
 function yard(on){$('yard').hidden=!on;$('bw').setAttribute('aria-pressed',on);if(on){board(false);map(false);yardHtml='';drawYard();loadYard()}}
