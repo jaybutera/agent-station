@@ -31,8 +31,12 @@ while not d['raid']:
     d = D.tick(t, S, K, 0)
     assert t < due + 21 * 60
 r = d['raid']
-assert (r['station'], r['small'], r['heavy'], r['at'], r['loot']) == (S, 2, 0, t + D.WARN, 0)
-assert D.size(0, 0) == (2, 0) and D.size(1200, 0) == (4, 1) and sum(D.size(10 ** 6, 99)) == 10, 'more money, more raiders, up to ten'
+assert (r['station'], r['small'], r['heavy'], r['at'], r['loot']) == (S, 3, 0, t + D.WARN, 0), 'the first raid is an easy one'
+# how many come follows how large the station is, not what you own, earned or went through
+assert D.size('research') == (3, 1) and D.size('youtube') == (5, 0) and D.size('plain') == (4, 0) and D.size('research', 3) == (3, 0) and D.size('plain', 3) == (2, 0)
+D.PARTS['big'] = tuple('abcdefghijklmnopqrstu')
+assert D.size('big') == (9, 2), 'a larger one draws more'
+del D.PARTS['big']
 
 # no repairs or refunds during a raid. One page fights it, and only that page says how it ended
 assert 'while' in act(9999, do='repair') and act(9999, do='lure')
@@ -40,7 +44,7 @@ say = lambda at, page='a', **x: D.fight({'id': r['id'], 'page': page, **x}, at)
 assert say(t, do='claim') and say(t + 60, do='claim') is None and say(t + 61, do='claim') is None and say(t + 61, 'b', do='claim') and say(t + 61, 'b', do='over')
 assert say(t + 90, do='over', damage={'core': 2, 'ring': 99, 'moon': 3, 'pad': -4, 'ask': 'x', 'cut': True}, guns='x', killed=50) is None
 d = D.load()
-assert d['damage'][S] == {'core': 2, 'ring': 3} and d['log'][0] == {'at': t + 90, 'station': S, 'came': 2, 'killed': 2, 'hurt': 5, 'guns': 0, 'lost': 0}
+assert d['damage'][S] == {'core': 2, 'ring': 3} and d['log'][0] == {'at': t + 90, 'station': S, 'came': 3, 'killed': 3, 'hurt': 5, 'guns': 0, 'lost': 0}
 assert d['raid'] is None and d['next'] >= t + 90 + 2 * 3600 and say(t + 91, do='over')
 
 # a commit repairs one level for free, the worst first. Credits repair as far as they go
@@ -60,7 +64,7 @@ assert act(1000, do='repair') is None and 'out' not in have()[0] and wallet(1000
 
 # a raid nobody fought out is settled from the guns: with none they do harm and get away with money, with enough of them they do not
 def alone(kinds, earned=3000):
-    D.save({'items': {S: [{'id': str(i), 'kind': k, 'mount': i} for i, k in enumerate(kinds)]}})
+    D.save({'ease': 0, 'items': {S: [{'id': str(i), 'kind': k, 'mount': i} for i, k in enumerate(kinds)]}})
     act(earned, do='lure')
     at = D.load()['raid']['at']
     assert D.tick(at + D.FIGHT - 1, S, K, earned)['raid']
@@ -68,4 +72,14 @@ def alone(kinds, earned=3000):
 assert alone([])['hurt'] >= 8 and alone([])['lost'] == 200
 assert alone(['shield'])['hurt'] < alone([])['hurt']
 assert alone(['rail'] * 5)['hurt'] == 0 and alone(['rail'] * 5)['lost'] == 0
+# a raid that went badly makes the next ones easier, up to three raiders, and good ones take that back
+D.save({'ease': 0, 'items': {S: [{'id': 'a', 'kind': 'rail', 'mount': 0}]}})
+def after(hurt):
+    act(0, do='lure')
+    r = D.load()['raid']
+    D.fight({'id': r['id'], 'page': 'a', 'do': 'claim'}, now + 60)
+    D.fight({'id': r['id'], 'page': 'a', 'do': 'over', 'damage': hurt}, now + 90)
+    D.save({**D.load(), 'damage': {}})
+    return D.load()['ease']
+assert [after({'core': 3, 'ring': 3}) for _ in range(4)] == [1, 2, 3, 3] and after({'core': 3}) == 3 and [after({}) for _ in range(4)] == [2, 1, 0, 0]
 print('all passed')

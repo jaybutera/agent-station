@@ -25,7 +25,7 @@ def load():
             d = json.load(f)
     except (OSError, ValueError):
         d = {}
-    return {'items': {}, 'damage': {}, 'spent': 0, 'raid': None, 'next': 0, 'seen': 0, 'n': 0, 'log': [], **d}
+    return {'items': {}, 'damage': {}, 'spent': 0, 'raid': None, 'next': 0, 'seen': 0, 'ease': 3, 'log': [], **d}
 
 
 def save(d):
@@ -38,16 +38,19 @@ def parts(kind):
     return PARTS[''] + PARTS.get(kind, ())
 
 
-def size(earned, n):
-    """How many raiders come, and how many of them are heavy. They follow the money you ever earned, and grow a little with every raid."""
-    total = min(10, 2 + int(earned // 400) + n // 3)
-    return total - total // 4, total // 4
+def size(kind, ease=0):
+    """How many small and heavy raiders come: they follow how large the station is, one for every two buildings, and a heavy one counts for three.
+    Anything that can be added to a station later belongs in `parts`, and counts here by itself.
+    `ease` goes up after a raid that went badly and down after one that went well. It starts
+    at its highest, so the first raids are small."""
+    threat = max(2, len(parts(kind)) // 2 - ease)
+    heavy = threat // 6
+    return threat - 3 * heavy, heavy
 
 
 def raid_on(d, station, kind, now, earned):
-    small, heavy = size(earned, d['n'])
+    small, heavy = size(kind, d['ease'])
     wallet = max(0, earned - d['spent'])
-    d['n'] += 1
     d['raid'] = {'id': uuid.uuid4().hex[:12], 'station': station, 'kind': kind, 'at': now + WARN, 'small': small, 'heavy': heavy, 'page': None,
                  'loot': int(min(200, wallet * .2) // 10 * 10)}
 
@@ -68,6 +71,7 @@ def finish(d, now, damage, guns, stolen, killed):
         i['out'] = True
     lost = r['loot'] if stolen else 0
     d['spent'] += lost
+    d['ease'] = min(3, d['ease'] + 1) if lost or out or hurt >= 6 else max(0, d['ease'] - 1) if hurt <= 2 else d['ease']
     d['log'] = [{'at': now, 'station': r['station'], 'came': r['small'] + r['heavy'], 'killed': max(0, min(r['small'] + r['heavy'], killed)), 'hurt': hurt, 'guns': len(out), 'lost': lost}] + d['log'][:19]
     d['raid'], d['next'] = None, now + random.uniform(*GAP)
 

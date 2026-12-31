@@ -84,7 +84,8 @@ a price in `ITEMS` (`defense.py`), an entry in `GUN` and a shape in `gunGeo` (`d
 
 - Money comes only from contracts. Shooting raiders down pays nothing. The wallet is what contracts ever paid minus `spent` in `defense.json`; `contracts.json` is not touched.
 - The server decides when a raid comes (two to six hours apart, only while a page is open, at the station on screen, never within five minutes of coming back)
-  and how strong it is (`size`: it follows the credits ever earned). There is a minute of warning. The panel can lure one at once.
+  and how strong it is (`size`: at the user's request it follows how large the station is, counted in `parts`, not the defences, the credits or the number of raids. Buildings
+  that can be added later must be counted there. A raid that went badly eases the next ones, and the first ones are eased (`ease`)). There is a minute of warning. The panel can lure one at once.
 - One page claims the raid, flies it (`battle`) and reports once. A raid that no page finished in five minutes is settled in `settle` from the guns that stand
   there, so closing the page is no way out. With reduced motion the page never flies one.
 - What is at stake: parts look shot up until they are repaired, a gun can be knocked out, and one raider robs the core of a fifth of the wallet, 200 cr at most.
