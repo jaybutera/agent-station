@@ -13,7 +13,11 @@ with sync_playwright() as p:
         g.on('console', lambda m: bad.append(m.text) if m.type == 'error' else None)
         g.on('pageerror', lambda e: bad.append(str(e)))
         g.goto('http://127.0.0.1:%s/' % os.environ.get('PORT', 8795))
-        g.wait_for_function('typeof st=="object"&&st.agents.length&&(st.facts.trees||[]).length', timeout=30000)
+        g.wait_for_selector('#rows .a', timeout=30000)      # drawn only once the page's script has run and the server has answered
+        for _ in range(60):                   # not wait_for_function: the page's security policy blocks it unless it is true at once
+            if g.evaluate('st.agents.length&&(st.facts.trees||[]).length'):
+                break
+            g.wait_for_timeout(500)
         g.wait_for_timeout(2500)
         snap = lambda n: OUT and g.screenshot(path=os.path.join(OUT, 'phone-%d-%s.png' % (w, n)))
         snap('home')

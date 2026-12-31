@@ -11,6 +11,7 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_panes.py        # which session a herdr pane holds
     python3 -B test_waits.py        # an agent with a running task is waiting, not finished
     python3 -B test_commits.py      # new commits are noticed, counted and credited to the right agent
+    python3 -B test_sort.py         # which station a new agent goes to
     python3 -B test_models.py       # which model an agent runs on, which picks its ship
     python3 -B test_usage.py        # the Claude plan's limits, from Claude Code's cache
     python3 -B test_phone.py        # only the owner's own phone gets in over Tailscale
@@ -28,7 +29,8 @@ Run all tests before committing. When a change is visual, take screenshots and l
   git, and `~/docs/yt-channel/stats.md`. A source that is down is left out, never faked.
 - `trees.py`: the worktree scan, what depends on each one, and closing. Also a command: `python3 -B trees.py close <folder>`.
 - `engine.js`: planet, materials, block shapes, camera, sound. `live.js`: stations, drones, panels, warp. `live.html`: markup and styles.
-- `projects.json`: stations and the rules that sort agents into them.
+- `projects.json`: stations and the rules that sort agents into them. An agent no rule knows joins the station of an agent in
+  the same herdr workspace (`join` in `server.py`), so a branched session always gets a ship.
 - `lib/`: three.js r147, vendored. `mockup/`: the first fake-data prototype, not served.
 - Not in git: `state.json` (agents moved or set aside), `trees-seen.json` and `trees-about.json` (caches),
   `kept/` (files saved from closed worktrees, which may be the only copy: never delete it).
