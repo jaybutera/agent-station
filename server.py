@@ -176,6 +176,20 @@ def read_log(path, after=None, before=None):
 tails = {}
 
 
+def model_of(lines):
+    """The model that wrote the last reply. Claude Code signs its own notices as <synthetic>, so those are passed over."""
+    for l in reversed(lines):
+        if '"assistant"' in l:
+            try:
+                m = json.loads(l)
+                m = m.get('type') == 'assistant' and m['message'].get('model') or ''
+            except (ValueError, KeyError, AttributeError):
+                continue
+            if m.startswith('claude-'):
+                return m
+    return None
+
+
 def tail(path):
     """Last activity of a transcript: time, last tool, last line said. Cached until the file changes."""
     st = os.stat(path)
@@ -209,6 +223,7 @@ def tail(path):
         # how it stopped: it asked you something, it was cut off before replying, or it said its piece
         r['stop'] = 'done' if not end else 'cut' if end['k'] != 'say' else 'ask' if '?' in end['s'][-260:] else 'done'
         r['line'] = next((e['s'] for e in reversed(es) if e['k'] == 'say'), '')[-240:]
+    r['model'] = model_of(lines) or (tails[path][1].get('model') if path in tails else None)
     tails[path] = (key, r)
     return r
 
@@ -769,7 +784,7 @@ def subs(path, now, busy, alive=False):
         s = {'id': os.path.basename(lp)[:-6], 'title': m.get('description') or m.get('agentType'), 'type': m.get('agentType'), 'at': at, 'live': live}
         if live:
             t = tail(lp)
-            s.update(stage=stage(t), doing=t.get('doing', ''), t=t)
+            s.update(stage=stage(t), doing=t.get('doing', ''), model=t.get('model'), t=t)
         out.append(s)
     out.sort(key=lambda s: -s['at'])
     return out[:30]
@@ -879,7 +894,7 @@ def state():
                         h['today'] += 1
                     elif m >= midnight - 1440:
                         h['yesterday'] += 1
-            out.append({'id': sid, 'title': title, 'project': proj, 'repo': repo, 'cwd': cwd, 'status': st, 'stop': 'ask' if st == 'blocked' else t.get('stop', 'done'),
+            out.append({'id': sid, 'title': title, 'model': t.get('model'), 'project': proj, 'repo': repo, 'cwd': cwd, 'status': st, 'stop': 'ask' if st == 'blocked' else t.get('stop', 'done'),
                         'aside': c['aside'].get(sid, 0) >= t['at'] > 0,
                         'waits': wait, 't': t if busy else next((w['call'] for w in wait if w.get('call')), None), 'c': t.get('commits'), 'at': t['at'], 'stage': stage(t) if busy else None, 'doing': t.get('doing', '') if busy else '', 'line': t['line'],
                         'can': bool(a), 'away': not a and sid in running, 'pane': a and a['pane_id'], 'subs': ss})

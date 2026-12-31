@@ -11,6 +11,7 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_panes.py        # which session a herdr pane holds
     python3 -B test_waits.py        # an agent with a running task is waiting, not finished
     python3 -B test_commits.py      # new commits are noticed, counted and credited to the right agent
+    python3 -B test_models.py       # which model an agent runs on, which picks its ship
     python3 -B test_usage.py        # the Claude plan's limits, from Claude Code's cache
     python3 -B test_phone.py        # only the owner's own phone gets in over Tailscale
     sh phone.sh                     # opens it to the phone and prints the address; `sh phone.sh off` stops that
@@ -68,7 +69,9 @@ light only as thin lines, small windows and navigation lights. Large glowing sha
 mirrored pairs of props look like toys: a gauge is a slit in a real machine, and machines stand together where they would be built. No icons, signs, neon rims or bright toy colours.
 
 Colour carries meaning, so it must read from the overview. Agents have pale hulls and a status plate in the list's colours (green
-working, blue waiting for a task, orange asking you, red stopped, grey finished). Each dock has its own deck tone. A worktree's berth
+working, blue waiting for a task, orange asking you, red stopped, grey finished). The hull is the model that wrote the last reply
+(`agentGeo`): Fable a twin-boom cruiser, Opus the four-rotor drone, Sonnet and Haiku a tiny courier. A subagent is a small copy. A new hull must
+fit a charging cradle: under 2.4 long and wide, with a place for the boom to plug in (`charge`). Each dock has its own deck tone. A worktree's berth
 is painted orange if work exists only on this Mac, the station's colour if it is unmerged but pushed, grey if nothing is left to merge.
 
 ## Worktree ships and commits
