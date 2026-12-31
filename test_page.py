@@ -84,6 +84,14 @@ with sync_playwright() as p:
         g.click('#fx')
         got = g.evaluate('''()=>{const u=st.facts.usage,was=u.limits,out=[];for(const p of [10,80,95]){u.limits=[{...was[0],pct:p}];fuel();tanks();out.push([$('fu').innerText.includes(p+'%'),!!$('fu').querySelector('.warn'),!!$('fu').querySelector('.bad'),!!part.tank])}u.limits=was;fuel();tanks();return out}''')
         assert got == [[True, False, False, True], [True, True, False, True], [True, False, True, True]], ('it turns orange, then red', got)
+    g.click('#bk')                                               # the client: its ship is the object, its panel holds what you want done and the contracts
+    wait(2500)
+    assert g.is_visible('#ship') and g.is_visible('#ka') and g.is_visible('[data-goals]') and dist() < 60, 'the client panel opens at its ship'
+    assert g.evaluate('(()=>{const q=CLIENT.clone().project(cam);return!!part.client&&aim({clientX:(q.x+1)/2*innerWidth,clientY:(1-q.y)/2*innerHeight}).some(u=>u.client)})()'), 'and the ship can be clicked'
+    shot('client')
+    g.keyboard.press('Escape')
+    wait(2500)
+    assert dist() == far and not g.is_visible('#ship'), 'closing it zooms back out'
     for button, panel in (('#ops', '#board'), ('#bw', '#yard'), ('#bm', '#map')):
         g.click(button)
         wait(700)

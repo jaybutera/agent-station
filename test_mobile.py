@@ -46,6 +46,13 @@ with sync_playwright() as p:
         assert g.is_visible('#yard') and g.is_visible('#bo'), 'the tabs stay in reach'
         g.tap('#bo')
         assert not g.is_visible('#yard') and g.is_visible('#rows'), 'Station goes home'
+        g.tap('#bk')
+        g.wait_for_timeout(600)
+        snap('client')
+        low = g.evaluate("[...document.querySelectorAll('#vb button')].filter(b=>b.getBoundingClientRect().height<44).length")
+        assert g.is_visible('#ka') and not low, 'the client is a tab, and its buttons are big enough for a thumb'
+        g.tap('#ship [data-back]')
+        assert not g.is_visible('#ship') and g.is_visible('#rows'), 'Back leaves it'
         g.tap('#bl')
         assert not g.is_visible('#rows'), 'the list can be hidden to see the whole station'
         g.wait_for_timeout(1200)

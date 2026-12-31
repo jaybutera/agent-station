@@ -13,6 +13,7 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_commits.py      # new commits are noticed, counted and credited to the right agent
     python3 -B test_usage.py        # the Claude plan's limits, from Claude Code's cache
     python3 -B test_phone.py        # only the owner's own phone gets in over Tailscale
+    python3 -B test_contracts.py    # a contract pays on proof, misses its deadline, or is signed off by hand; when the watcher may look
     sh phone.sh                     # opens it to the phone and prints the address; `sh phone.sh off` stops that
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
     uv run --no-project --with playwright python test_mobile.py [screenshot folder] # the phone layout, by touch
@@ -25,10 +26,11 @@ Run all tests before committing. When a change is visual, take screenshots and l
 - `server.py`: all endpoints. Reads transcripts in `~/.claude/projects`, `herdr`, the backtest job server on :8790,
   git, and `~/docs/yt-channel/stats.md`. A source that is down is left out, never faked.
 - `trees.py`: the worktree scan, what depends on each one, and closing. Also a command: `python3 -B trees.py close <folder>`.
+- `contracts.py`: the contract store, the checks on what the client writes, and the proofs (`merged`, `ran`).
 - `engine.js`: planet, materials, block shapes, camera, sound. `live.js`: stations, drones, panels, warp. `live.html`: markup and styles.
 - `projects.json`: stations and the rules that sort agents into them.
 - `lib/`: three.js r147, vendored. `mockup/`: the first fake-data prototype, not served.
-- Not in git: `state.json` (agents moved or set aside), `trees-seen.json` and `trees-about.json` (caches),
+- Not in git: `contracts.json` (your goals, offers, contracts and the wallet: never delete it), `state.json` (agents moved or set aside), `trees-seen.json` and `trees-about.json` (caches),
   `kept/` (files saved from closed worktrees, which may be the only copy: never delete it).
 
 ## Waiting is not finished
@@ -44,6 +46,29 @@ The meter at the top, its panel and the tank farm behind the core show the limit
 `cachedUsageUtilization` in `~/.claude.json`, which Claude Code only refreshes when asked, so `usage` in `server.py` runs `claude -p /usage` when they
 are five minutes old and a page is open. That uses no model and costs nothing. It is not documented and may change with an update: the last
 reading then fades and shows its age. Never read the login token to ask the API directly.
+
+## Goals, contracts, the client and the watcher
+
+The user writes their goals in the game as one free text, and changes it whenever their aims change. A client is a hauler that comes to the pad behind
+the work decks with offers. An accepted offer is a contract with a deadline. The currency is credits (cr); never use EVE's own names for things.
+
+- A client comes when the user calls one, or when the watcher sends it. `watcher` in `server.py` has Haiku look at the last six hours (what the user typed to
+  agents, activity by hour, stopped agents, open contracts) and decide whether the user is drifting from the goals. `may_look` are the cheap rules in front of it:
+  at most every 15 minutes, only while a page is open, never within three hours of the last visit or while offers wait. It can be switched off in the panel.
+- `ask_client` makes one Fable call with no tools. Contracts are outcomes the user steers over days, not chores: anything one agent could be handed in a
+  single message is too small. The user found the first offers too small and specific.
+- An offer stands for 30 minutes (`OFFER`), and for 10 minutes after the client last answered a message about it. Then it is withdrawn, and a client with
+  nothing left flies off. The user asked for this: without a time limit they would let offers sit forever.
+- Every offer and open contract has Accept, Message and Decline, or Message and Sign off. A message goes to the client (`talk`, one Fable call), which answers
+  and may change an offer that is not accepted yet. The terms of an accepted contract never change.
+- A contract pays only on proof the server reads itself: every commit of its branch is in master (`merged`), or a backtest that names it finished with a
+  result after acceptance (`ran`). Never pay on an agent's or the client's word. Signing off by hand is allowed, is confirmed first, and stays marked: its crate is grey.
+- Past the deadline a contract is missed and pays nothing. Pay comes from the size (`PAY`), never from the client, so prices stay comparable between runs.
+- What a contract cost is the active minutes of the agents started from its brief (`spent_on`). The plan's usage cannot be split by contract, so it is not used.
+- The ship flies in when offers arrive, stays while an offer is out or a contract is open, and flies off with its crates after that. Its 24 cradles are the
+  contracts accepted on this visit: a lamp is an open one (station colour, orange in its last day, red when missed), a crate is a paid one, carried over from
+  the hatch like a commit when it is paid while you watch. A client the watcher sent is announced once at the top of the page.
+- New rules in `contracts.py` need a case in `test_contracts.py`. Test client, talk and watcher calls on a copy with its own `contracts.json`, not on the user's.
 
 ## On the phone
 

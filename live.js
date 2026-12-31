@@ -47,6 +47,9 @@ function build(){
  part.hours=[];for(let i=0;i<24;i++){const a=Math.PI/2+i/24*6.2832,b=new T.Mesh(new T.BoxGeometry(3,2,3.2),lampOff);b.rotation.z=a+Math.PI/2;b.castShadow=true;put(b,Math.cos(a)*14,2+Math.sin(a)*14,-27);part.hours.push(b)}
  /* idle racks, one for each way of stopping */
  [['ask','Waiting for your answer'],['cut','Stopped before finishing'],['done','Finished']].forEach(([key,label],i)=>{const x=-19-17*i;if(key=='done')charger(k,x);else plat(k,x,0,13,13,tint(IDLE[key]),...(key=='ask'?['#54401c','#e8851a']:['#42191a','#c4201f']));const m={key,pos:V(x,0,0)};decks.push(m);const b=hit(13,2,13,{deck:m});put(b,x,.5,0);tag('',()=>{const n=mine().filter(a=>look4(a)&&!up(a)&&a.stop==key).length;return{p:V(x,[5,10,16.5][i],i==2?-9:-6),h:view.d<150||n&&key!='done'?`${label} <b>${n}</b>`:''}})});
+ plat(k,CLIENT.x,CLIENT.z,9.5,17,h,'#39453c','#8fae86');truss(k,CLIENT.x,-8.8,5.6,false);for(const z of[-5.2,1.4])k.box(G.dark,.5,2.6,.5,CLIENT.x-3.6,1.7,CLIENT.z+z).box(G.dark,1.7,.3,.5,CLIENT.x-2.75,2.6,CLIENT.z+z);put(hit(6,4.5,15,{client:1}),CLIENT.x,CLIENT.y+1.2,CLIENT.z);
+ tag('',()=>{const l=deals(),o=l.filter(c=>c.state=='offered').length,n=l.filter(c=>c.state=='open').length,way=sig.cl=='coming'||st.contracts?.asking?.[here]?.busy;
+  return view.d<260||o||way||l.some(soon)?{p:V(CLIENT.x,CLIENT.y+6.6,CLIENT.z),h:`<button data-client="1">${way?'A client is on its way':sig.cl=='in'?`Client${n?`, <b>${n}</b> open ${n==1?'contract':'contracts'}`:''}${o?`<em>${num(o,'offer')}, ${until(Math.min(...l.filter(c=>c.state=='offered').map(c=>c.until)))} left</em>`:''}`:'Client pad, nobody docked'}</button>`}:null});
  deck('dock','read',19,0,'Reading');deck('shop','write',36,0,'Thinking and writing');deck('gate','run',53,0,'Running commands');
   part.tug={g:droneGeo('#ffb347',true),pos:PARK.clone()};put(part.tug.g,PARK.x,PARK.y,PARK.z);
  if(kind=='research'){plat(k,-6+0,28,34,14,h,'#505a62');truss(k,-6,20,6,false);plat(k,34,28,40,15,h,'#23282d');k.box(M.dark,8,.8,2,12.5,-.2,28);
@@ -114,7 +117,7 @@ function tanks(){const l=(st.facts.usage?.limits||[]).slice(0,4),n=l.map(x=>Math
   k.box(G.dark,.5,5,.16,X,4.5,F0-.04).box(G.black,.24,4.7,.06,X,4.5,F0+.03);for(let q=0;q<n[i];q++)k.box(m,.16,.2,.04,X,2.28+q*.234,F0+.06);for(let q=0;q<5;q++)k.box(G.hull,.14,.03,.05,X+.33,2.2+q*1.17,F0+.02)});
  k.cyl(G.dark,.05,2.2,end-.9,9.4,TZ-1.2,.02,6).box(NAV,.09,.09,.09,end-.9,10.5,TZ-1.2);dice=R;part.tank=k.out();world.add(part.tank)}
 /* counts that change while you watch */
-function refresh(){const w=st.work[here],F=st.facts;tanks();(part.hours||[]).forEach((b,i)=>{const m=w?.hours[i]||0;b.material=hourMat[m?m<8?1:m<30?2:3:0]});
+function refresh(){const w=st.work[here],F=st.facts;tanks();client();(part.hours||[]).forEach((b,i)=>{const m=w?.hours[i]||0;b.material=hourMat[m?m<8?1:m<30?2:3:0]});
  if(kind=='research'&&F.backtests){const b=F.backtests;part.towers.forEach((t,i)=>{t.l.visible=i<b.running.length;t.o.visible=!t.l.visible});
   const s=b.week.map(j=>j.id).join()+'|'+b.queued;if(sig.yard!=s){const old=sig.ids;if(old)b.week.filter(j=>!old.has(j.id)).slice(0,3).forEach((_,i)=>fly({small:true,pad:V(34,6,28),wait:3,delay:i*2}));sig.ids=new Set(b.week.map(j=>j.id));sig.yard=s;
    if(part.yard)wipe(part.yard);const k=new Kit;b.week.slice().reverse().slice(0,168).forEach((j,i)=>{const c=i%14,r=(i/14|0)%4,y=i/56|0;crate(k,!j.ok?'#c2414d':j.r>0?color:'#8d8a82',2.3,1.45,2.7,34-17.5+c*2.7,1.4+y*1.55,28-5+r*3.3,i)});
@@ -138,9 +141,36 @@ const hold=i=>V((i%6-2.5)*.63,1.22+((i%12)/6|0)*.54,6.6-(i/12|0)*.63);
 const freighter=n=>{const k=new Kit,h=tint(color);k.box(M.dark,1.6,1.4,17,0,0,0).box(M.hull,5,3.4,4,0,.6,9).box(M.win,4,.4,.1,0,1.3,11.05).box(M.mid,5,3,3,0,0,-9);for(const s of[-1,1])k.cyl(M.dark,1.1,1.8,s*1.4,0,-11,.8,18,Math.PI/2).cyl(h.g,.7,.12,s*1.4,0,-11.95,.7,18,Math.PI/2);
  k.box(M.mid,4.1,.3,14,0,.8,0);for(const s of[-1,1])k.box(M.dark,.12,.35,14,s*2.05,1,0);
  for(let i=0;i<Math.min(n,264);i++){const p=hold(i);crate(k,LOCAL,...CR,p.x,p.y,p.z,i)}return k.out()};
+/* ---------- the client: a hauler that comes to the pad behind the work decks with offers, sent by the watcher or called by you. It stays while an offer is out
+   or a contract is open, and then leaves with what it was paid for. An offer stands for half an hour. Its deck is a rack of 24 cradles, one for each contract you accepted on this visit.
+   An open contract lights its cradle's lamp in the station's colour, orange in its last day, red once it missed its deadline. A paid one is a crate in the cradle:
+   pale if it was paid on proof, grey if you signed it off by hand. The slit on the bridge is orange while offers wait for your answer ---------- */
+const CLIENT=V(46,2.5,-20),RACK=24,PAID='#e9e2cf',HAND='#77726a',cradle=i=>V((i%4-1.5)*.86,.95,-3.55+(i/4|0)*.86),DUE={soon:glow('#ff8a1c',1.5),missed:glow('#ff3a48',1.4)};
+const deals=()=>(st.contracts?.list||[]).filter(c=>c.station==here),soon=c=>c.state=='open'&&c.due-Date.now()/1000<86400,cr=n=>n*100+' cr';
+const aboard=()=>{const v=st.contracts?.visits?.[here]?.n||0;return deals().filter(c=>c.n&&(c.visit||0)==v).sort((a,b)=>a.n-b.n).slice(-RACK)};
+function clientGeo(l,offers){const k=new Kit,h=tint(color);dice=seeded('client');
+ const hullPts=(w,n,a,f)=>[[-w,a],[-w,f-2.4],[-n,f],[n,f],[w,f-2.4],[w,a]];
+ slab(k,F.dark,hullPts(1.9,.9,-6.2,6.9),1,0,-.5,0);slab(k,F.dark,hullPts(1.3,.5,-5.4,5.6),.5,0,-1,0);k.box(F.hull,3.5,.13,5.6,0,.565,-1.4);
+ slab(k,F.pale,hullPts(1.5,.8,1.9,5.1),1.5,0,.5,0);k.box(F.dark,3.06,.12,1.9,0,2.06,2.85);slab(k,F.pale,hullPts(.9,.45,2.1,4.2),.7,0,2.12,0);k.box(F.dark,1.5,.1,1.2,0,2.87,2.75).box(F.dark,.5,.4,.7,-1,2.3,2.4);
+ k.box(M.win,1.3,.12,.05,0,1.5,5.11).box(offers?M.sig:lampOff,.7,.08,.05,0,2.5,4.21).box(F.mid,3.4,1.5,1.8,0,1.25,-5.2).box(F.dark,3.6,.2,1.3,0,2.1,-5.3).box(F.dark,.1,1.5,1.7,-1.3,2.9,-5.3).box(F.dark,.1,.8,1,1.1,2.6,-5).box(F.dark,.5,.5,2.2,2.05,0,1.6);
+ for(const e of[-1,1])k.box(F.dark,.1,.36,5.6,e*1.82,.75,-1.4).cyl(F.dark,.7,1.6,e*.95,.35,-6.9,.5,16,Math.PI/2).cyl(h.g,.42,.1,e*.95,.35,-7.75,.42,16,Math.PI/2);
+ k.cyl(F.dark,.05,2.2,.6,3.9,2.6,.02,6).cyl(F.dark,.04,1.3,.2,3.5,2.9,.02,6).box(NAV,.1,.1,.1,.6,5.05,2.6);
+ l.forEach((c,i)=>{if(c.state=='paid'&&!pend.has('deal:'+c.id)){const p=cradle(i);crate(k,c.by=='hand'?HAND:PAID,...CR,p.x,p.y,p.z,i)}});
+ for(let i=0;i<RACK;i++){const p=cradle(i),c=l[i];k.box(F.dark,.74,.06,.74,p.x,.66,p.z).box(!c||c.state=='paid'?lampOff:c.state=='missed'?DUE.missed:soon(c)?DUE.soon:h.g,.3,.05,.05,p.x,.7,p.z+.4)}
+ dice=R;return k.out()}
+function client(){const all=deals(),l=aboard(),was=sig.dealt,offers=all.some(c=>c.state=='offered');
+ /* a contract that was paid while you watch: its crate comes up the hatch and is carried over, by the agent that worked on it or by the tug */
+ if(was&&sig.cl=='in'&&!first&&!calm&&!jump)for(const c of l)if(c.state=='paid'&&was.get(c.id)=='open'&&hauls.length<6){pend.set('deal:'+c.id,1);hauls.push({key:'deal:'+c.id,what:'delivering',col:c.by=='hand'?HAND:PAID,s:c.title,by:(c.agents||[]).find(a=>drones.has(a))||null,d:null,step:0,up:0,t:0})}
+ sig.dealt=new Map(l.map(c=>[c.id,c.state]));
+ const want=offers||all.some(c=>c.state=='open')||[...pend.keys()].some(k=>k.startsWith('deal:'));
+ if(!sig.cl)sig.cl=want?'in':'out';/* as it stood when you arrived at the station */
+ else if(sig.cl=='out'&&want){if(calm||first||jump)sig.cl='in';else{sig.cl='coming';fly({geo:clientGeo(l,offers),pad:CLIENT,stay:()=>{sig.cl='in';refresh()}})}}
+ else if(sig.cl=='in'&&!want){sig.cl='out';if(part.client){wipe(part.client);part.client=null}if(!calm&&!jump)fly({geo:clientGeo(l,false),pad:CLIENT,leave:true,wait:1.5})}
+ const s=sig.cl+l.map(c=>[c.id,c.state,c.by,soon(c),pend.has('deal:'+c.id)]).join()+'|'+offers;if(sig.client==s)return;sig.client=s;if(part.client)wipe(part.client);part.client=null;
+ if(sig.cl=='in'){part.client=clientGeo(l,offers);put(part.client,CLIENT.x,CLIENT.y,CLIENT.z)}}
 /* flights: a shuttle brings each finished backtest, a cargo ship leaves on each push */
-function fly(o){let g;if(o.big)g=freighter(o.n);else if(o.ship){const k=new Kit;shipAt(k,{...o.ship,edits:0},V(0,0,0));g=k.out()}else g=shipGeo(color);world.add(g);g.visible=false;
- flights.push({g,t:-(o.delay||0),leave:!!o.leave,stay:o.stay,big:o.big,wait:o.wait||.5,pad:o.pad,dir:V(o.ship?.1:o.big?.12:.35,.2,o.leave&&(o.big||o.ship)?1:-1).normalize()})}
+function fly(o){let g;if(o.geo)g=o.geo;else if(o.big)g=freighter(o.n);else if(o.ship){const k=new Kit;shipAt(k,{...o.ship,edits:0},V(0,0,0));g=k.out()}else g=shipGeo(color);world.add(g);g.visible=false;
+ flights.push({g,t:-(o.delay||0),leave:!!o.leave,stay:o.stay,big:o.big||!!o.geo,wait:o.wait||.5,pad:o.pad,dir:V(o.ship?.1:o.big||o.geo?.12:.35,.2,o.leave&&(o.big||o.ship||o.geo)?1:-1).normalize()})}
 function ships(dt){for(const f of[...flights]){f.t+=dt;if(f.t<0)continue;f.g.visible=true;const land=f.leave?1:Math.min(f.t/5,1),u=Math.max(f.t-(f.leave?f.wait:5+f.wait),0),d=land<1?1500*Math.pow(1-land,5):u*u*u*(f.big?1.1:2.6),tilt=Math.min(1,d/14);
  f.g.position.copy(f.pad).addScaledVector(f.dir,d);f.g.position.y+=Math.min(d*.7,9);const way=V(f.dir.x*(f.leave||f.stay?tilt:1),f.dir.y*tilt,f.dir.z).multiplyScalar(land<1||f.stay?-1:1);f.g.lookAt(f.g.position.clone().add(way));
  if(u>9||f.stay&&land==1){wipe(f.g);flights.splice(flights.indexOf(f),1);f.stay?.()}}}
@@ -156,13 +186,13 @@ function sync(){if(!st.projects.length)return;
  for(const[id,d]of drones)if(!live.has(id)){untag(d.tag);if(d.ray){wipe(d.ray);wipe(d.tip)}const a=id.split('/')[0];/* only an agent that really ended in herdr burns; one that is merely hidden or renamed does not */
   if(d.pane&&!st.error&&!st.agents.some(x=>x.id==a||x.pane==d.pane))deorbit(d);else wipe(d.g);if(follow==d)follow=null;drones.delete(id)}
  for(const[id,x]of live){let d=drones.get(id);if(!d){d={id,seed:R()*9,pos:V(R()*6-3,12,R()*6-3)};d.g=droneGeo(color,!x.s);if(x.s)d.g.scale.setScalar(.8);d.lamp=new T.Mesh(statusGeo(!x.s),STATUS.done);d.g.add(d.lamp,hit(3,3,3,{drone:d}));world.add(d.g);d.beam=new T.Mesh(new T.CylinderGeometry(.05,.05,3,6),tint(color).g);d.beam.position.y=2.6;d.g.add(d.beam);
-   d.tag=tag('ag',()=>{const s=sel&&key(sel)==d.id;if(!s&&!wide()&&view.d>110)return null;/* the list names them */return s||d.at||d.haul||d.hold&&view.d<230||view.d<(d.key=='done'&&part.full?24:58)||(d.busy&&view.d<160)?{p:d.g.position.clone().add(V(0,d.busy||d.hold?4.4:1.6,0)),up:d.busy||!!d.hold,h:esc(cut(d.name,s?60:28))+(d.haul?`<small>loading commit: ${esc(cut(d.haul.s,44))}</small>`:d.hold?`<small>waiting for: ${esc(cut(d.hold,38))}</small>`:d.at?`<small>${VERB[d.at.how]} ${esc(cut(d.at.name,40))}</small>`:'')}:null});drones.set(id,d);if(first)d.snap=true}
+   d.tag=tag('ag',()=>{const s=sel&&key(sel)==d.id;if(!s&&!wide()&&view.d>110)return null;/* the list names them */return s||d.at||d.haul||d.hold&&view.d<230||view.d<(d.key=='done'&&part.full?24:58)||(d.busy&&view.d<160)?{p:d.g.position.clone().add(V(0,d.busy||d.hold?4.4:1.6,0)),up:d.busy||!!d.hold,h:esc(cut(d.name,s?60:28))+(d.haul?`<small>${d.haul.what||'loading commit'}: ${esc(cut(d.haul.s,44))}</small>`:d.hold?`<small>waiting for: ${esc(cut(d.hold,38))}</small>`:d.at?`<small>${VERB[d.at.how]} ${esc(cut(d.at.name,40))}</small>`:'')}:null});drones.set(id,d);if(first)d.snap=true}
   d.want=x.to||null;d.key=x.key;d.name=x.name;d.pane=x.a.pane;d.busy=busy(x.a);d.hold=!x.s&&holds(x.a)?holdFor(x.a):'';d.beam.visible=d.busy;d.lamp.material=d.beam.material=STATUS[d.busy?'busy':d.hold?'hold':d.key]||STATUS.done}
  /* everyone keeps their place while others come and go */
  const n={};for(const d of drones.values()){const u=n[d.key]||(n[d.key]=new Set);if(d.nk!=d.key||u.has(d.n))d.n=null;else u.add(d.n)}
  for(const d of drones.values())if(d.n==null){let i=0;while(n[d.key].has(i))i++;n[d.key].add(i);d.n=i;d.nk=d.key}
  newCommits();refresh();fuel();const g=st.agents.filter(a=>a.project),w=waiting();$('s1').innerHTML=`<b>${g.filter(busy).length}</b> working${g.filter(holds).length?`, <b>${g.filter(holds).length}</b> waiting for a task`:''}`;$('ops').innerHTML=`Operations${w.length?` <b>${w.length} idle</b>`:''}`;$('where').textContent=here;$('err').textContent=st.error||'';
- rows();head();const wt=st.facts.trees||[],ww=wt.filter(t=>t.state=='work').length;$('bw').innerHTML=`Worktrees${ww?` <b>${ww} unfinished</b>`:''}`;if(!$('board').hidden)drawBoard();if(!$('map').hidden)drawMap();first=false}
+ rows();head();drawClient();announce();{const l=deals(),due=l.filter(soon).length,of=l.filter(c=>c.state=='offered').length;$('bk').innerHTML='Contracts'+(due?` <b>${due} due</b>`:of?` <b>${num(of,'offer')}</b>`:'')}const wt=st.facts.trees||[],ww=wt.filter(t=>t.state=='work').length;$('bw').innerHTML=`Worktrees${ww?` <b>${ww} unfinished</b>`:''}`;if(!$('board').hidden)drawBoard();if(!$('map').hidden)drawMap();first=false}
 /* ---------- the finished dock is where agents recharge: 25 cradles on a floor, each with a boom that plugs into the agent on it. More floors open when it is full.
    Power comes from the reactor behind it. A conduit in the deck is lit only as far as the agents it feeds, and the gauge on the reactor shows one tick for each, up to 24 ---------- */
 const ARC='#a9d8ff',PLUG=glow(ARC,1.1),CORE=glow('#d6ecff',2.6),FAINT=glow(ARC,.32),NAV=glow('#ff4a38',2.2),FLOOR=2.2,pad=n=>V(-4.8+(n%5)*2.4,(n/25|0)*FLOOR,4.8-((n/5|0)%5)*2.4);
@@ -209,12 +239,12 @@ function place(o,d){if(!o)return null;if(o.kind=='tree')return sig.docked?.get(o
 /* ---------- a commit: a crate comes up through the hatch at the workshop, and the agent that made it sets it down in its place on the worktree's ship,
    or in the freighter if it was made in a main folder. With no agent (you made it yourself) the tug parked there does it ---------- */
 const HATCH=V(36,.92,4.5),PARK=V(40.6,1.03,5),grip=d=>.315*d.g.scale.y+CR[1]/2;
-const dest=h=>{if(h.key=='cargo')return part.ship?hold(Math.min(sig.load,263)).add(part.ship.position):null;const t=sig.list?.find(t=>t.path==h.key),p=sig.docked?.get(h.key);return t&&p&&!coming.has(h.key)?slot(t,Math.min(onShip(t),71)).add(p):null};
+const dest=h=>{if(h.key.startsWith('deal:')){const i=aboard().findIndex(c=>'deal:'+c.id==h.key);return i<0||sig.cl!='in'?null:cradle(i).add(CLIENT)}if(h.key=='cargo')return part.ship?hold(Math.min(sig.load,263)).add(part.ship.position):null;const t=sig.list?.find(t=>t.path==h.key),p=sig.docked?.get(h.key);return t&&p&&!coming.has(h.key)?slot(t,Math.min(onShip(t),71)).add(p):null};
 function newCommits(){for(const c of st.commits||[]){if(known.has(c.id))continue;known.add(c.id);const r=(st.projects.find(p=>p.name==here)?.repos||[]).map(x=>x.split('/').pop());if(first||calm||jump||!r.includes(c.repo)||kind!='research'||hauls.length>5)continue;
   const key=c.main?'cargo':c.path;if(!c.main&&!sig.docked?.has(key))continue;pend.set(key,(pend.get(key)||0)+1);hauls.push({key,s:c.s,by:c.by,d:null,step:0,up:0,t:0})}}
 const flat2=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 function haul(dt){const used=new Set;let hatch=false;for(const h of[...hauls]){
-  if(!h.step){if(hatch)continue;hatch=true;if(!h.g){h.g=crate(new Kit,LOCAL,...CR,0,0,0).out();world.add(h.g)}h.up=Math.min(1,h.up+dt/1.1);h.g.position.copy(HATCH).add(V(0,-.57*(1-h.up),0));
+  if(!h.step){if(hatch)continue;hatch=true;if(!h.g){h.g=crate(new Kit,h.col||LOCAL,...CR,0,0,0).out();world.add(h.g)}h.up=Math.min(1,h.up+dt/1.1);h.g.position.copy(HATCH).add(V(0,-.57*(1-h.up),0));
    h.d=h.by&&(drones.get(h.by)||drones.get(h.by.split('/')[0]))||part.tug}
   else if(h.d!=part.tug&&drones.get(h.d.id)!=h.d){done(h);continue}
   const d=h.d;if(used.has(d))continue;used.add(d);d.haul=h;h.t+=dt;const at=h.step?dest(h):HATCH;if(!at||h.t>45){done(h);continue}
@@ -342,13 +372,13 @@ function listHtml(kind){const q=$('q').value.trim().toLowerCase();let h='';
 function rows(){if(touching)return;const h=listHtml(wide()?'agents':listing);if(h!=rowsHtml)$('rows').innerHTML=rowsHtml=h}
 $('rows').addEventListener('pointerdown',e=>{if(e.pointerType=='touch')touching=true});for(const n of['pointerup','pointercancel'])addEventListener(n,()=>touching&&setTimeout(()=>{touching=false;rows()},80));
 /* Previous and Next go through the list in the order it had when you started, so nothing is skipped when agents change places */
-function step(n){const k=ship?'ships':'agents',now=ship?ship.path:key(sel);if(walk?.k!=k||!walk.ids.includes(now)){const e=document.createElement('div'),q=$('q').value;if(k!=listing)$('q').value='';e.innerHTML=listHtml(k);$('q').value=q;walk={k,ids:[...e.querySelectorAll('.a')].map(b=>b.dataset.ship||b.dataset.id)}}
+function step(n){if(ship?.client)return;const k=ship?'ships':'agents',now=ship?ship.path:key(sel);if(walk?.k!=k||!walk.ids.includes(now)){const e=document.createElement('div'),q=$('q').value;if(k!=listing)$('q').value='';e.innerHTML=listHtml(k);$('q').value=q;walk={k,ids:[...e.querySelectorAll('.a')].map(b=>b.dataset.ship||b.dataset.id)}}
  const l=walk.ids.filter(i=>i==now||(ship?parked().some(t=>t.path==i):st.agents.some(a=>a.id==i.split('/')[0]))),i=l.indexOf(now),to=l[i<0?0:(i+n+l.length)%l.length];if(!to||to==now)return;ship?openShip(to):choose(to)}
 function kindOf(k){listing=k;for(const b of $('kinds').querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',b.dataset.kind==k);$('win').hidden=k=='ships';$('q').value='';$('q').placeholder=k=='ships'?'Search ships':'Search all agents';rows();$('rows').scrollTop=0}
 const bare=on=>{document.body.classList.toggle('bare',on);$('bl').textContent=on?'Show list':'Hide list'};
 /* closes whatever is on top, one thing at a time */
-const over=()=>['new','cargo','shut','board','yard','map','term','ship'].filter(i=>!$(i).hidden);
-function closeTop(){const o=over()[0];if(o=='new'||o=='cargo')sheet(o,false);else if(o=='shut'){if(!$('hg').disabled||$('hg').hidden)sheet(o,false)}else if(o=='board'||o=='yard'||o=='map'){board(false);yard(false);map(false)}else if(o){closeTerm();shutShip();leave()}}
+const over=()=>['new','cargo','goals','shut','board','yard','map','term','ship'].filter(i=>!$(i).hidden);
+function closeTop(){const o=over()[0];if(o=='new'||o=='cargo'||o=='goals')sheet(o,false);else if(o=='shut'){if(!$('hg').disabled||$('hg').hidden)sheet(o,false)}else if(o=='board'||o=='yard'||o=='map'){board(false);yard(false);map(false)}else if(o){closeTerm();shutShip();leave()}}
 
 /* ---------- operations: what is idle everywhere, and what could be put back to work ---------- */
 let boardHtml='';const hm=m=>m<60?m+'m':(m/60|0)+'h '+m%60+'m';
@@ -412,7 +442,7 @@ $('wt').onclick=e=>{const b=e.target.closest('[data-wt]');if(b)openShip(b.datase
 $('hd').onclick=()=>post('/focus',{id:sel.id}).catch(e=>{sel.err=true;$('to').hidden=false;$('to').className='bad';$('to').textContent=e.message});
 $('subs').onchange=e=>choose(sel.id+(e.target.value?'/'+e.target.value:''));
 
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(b.id=='more')more();if(d.id)choose(d.id);if(d.cargo)openCargo();if(d.yard)yard(true);if(d.shut)askShut(d.shut);if(d.reread)loadYard(1);if(d.here)openNew(d.here);if(d.retire)retire();if(d.ship)openShip(d.ship);if(d.off)askOff(d.off);if(d.aside)act('/aside',{id:d.aside,on:true});if(d.warp){if(d.warp==here)map(false);else{if(sel)$('cl').click();warp(d.warp)}}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(b.id=='more')more();if(d.id)choose(d.id);if(d.cargo)openCargo();if(d.client)openClient();if(d.deal){const[k,id]=d.deal.split(':');k=='sign'?askSign(id):act('/contract',{id,do:k})}if(d.brief)briefFor(d.brief);if(b.id=='ka')askClient();if(d.goals)openGoals();if(d.msg)msgDeal(d.msg);if(d.say)sayDeal(d.say);if(d.watch)act('/watch',{on:d.watch=='1'});if(d.yard)yard(true);if(d.shut)askShut(d.shut);if(d.reread)loadYard(1);if(d.here)openNew(d.here);if(d.retire)retire();if(d.ship)openShip(d.ship);if(d.off)askOff(d.off);if(d.aside)act('/aside',{id:d.aside,on:true});if(d.warp){if(d.warp==here)map(false);else{if(sel)$('cl').click();warp(d.warp)}}});
 $('q').oninput=rows;$('win').value=mem('win','7');$('win').onchange=()=>{keep('win',$('win').value);sync()};$('bl').onclick=()=>{const list=!document.body.classList.contains('bare');if(sel||ship)closeTop();else bare(list)};$('mo').onclick=()=>$('mo').setAttribute('aria-expanded',$('head').classList.toggle('more'));
 /* the phone's own back button closes what is open instead of leaving the page */
 document.addEventListener('click',e=>{const d=e.target.closest('button')?.dataset||{};if(d.kind)kindOf(d.kind);if(d.fresh)openNew();if(d.step)step(+d.step);if(d.back)closeTop();
@@ -420,9 +450,9 @@ document.addEventListener('click',e=>{const d=e.target.closest('button')?.datase
 addEventListener('popstate',()=>{if(!wide()&&!history.state?.open&&over().length){closeTop();if(over().length)history.pushState({open:1},'')}});
 /* ---------- starting an agent ---------- */
 const sheet=(id,on)=>{$(id).hidden=!on};
-function openNew(dir,text){sheet('cargo',false);board(false);map(false);yard(false);const p=st.projects.find(p=>p.name==here),f=[...new Set([...(p.dirs||[]),...st.folders])];$('nt').textContent='New agent at '+here;$('nd').innerHTML=f.map(d=>`<option>${esc(d)}</option>`).join('');$('nd').value=mem('dir-'+here,f[0]);if(!$('nd').value)$('nd').value=f[0];
+function openNew(dir,text,deal){forDeal=deal||null;sheet('cargo',false);board(false);map(false);yard(false);const p=st.projects.find(p=>p.name==here),f=[...new Set([...(p.dirs||[]),...st.folders])];$('nt').textContent='New agent at '+here;$('nd').innerHTML=f.map(d=>`<option>${esc(d)}</option>`).join('');$('nd').value=mem('dir-'+here,f[0]);if(!$('nd').value)$('nd').value=f[0];
  if(dir){if(![...$('nd').options].some(o=>o.value==dir))$('nd').add(new Option(dir));$('nd').value=dir}if(text){$('nx').value=text;$('nk').value=''}$('nk').hidden=$('nkl').hidden=p.kind!='research';if(p.kind!='research')$('nk').value='';$('nm').value=mem('model','');$('ne').textContent='';sheet('new',true);$('nx').focus();if(text){$('nx').setSelectionRange(0,0);$('nx').scrollTop=0}}
-$('new').onsubmit=async e=>{e.preventDefault();const text=$('nx').value.trim(),go=$('ng');if(!text)return $('nx').focus();const d={project:here,dir:$('nd').value,model:$('nm').value,text:($('nk').value+' '+text).trim()};keep('dir-'+here,d.dir);keep('model',d.model);
+$('new').onsubmit=async e=>{e.preventDefault();const text=$('nx').value.trim(),go=$('ng');if(!text)return $('nx').focus();const d={project:here,dir:$('nd').value,model:$('nm').value,text:($('nk').value+' '+text).trim(),contract:forDeal};keep('dir-'+here,d.dir);keep('model',d.model);
  go.disabled=true;$('ne').className='';$('ne').textContent='Starting. This takes a few seconds.';try{const r=await post('/start',d);$('nx').value='';$('nk').value='';sheet('new',false);for(let i=0;i<8&&!st.agents.some(a=>a.id==r.id);i++){await poll();await new Promise(r=>setTimeout(r,400))}choose(r.id)}catch(x){$('ne').className='bad';$('ne').textContent=x.message}go.disabled=false};
 $('nw').onclick=()=>openNew();$('nc').onclick=()=>sheet('new',false);$('nx').onkeydown=e=>{if(e.key=='Enter'&&(e.metaKey||e.ctrlKey))$('new').requestSubmit()};
 /* what the cargo ship is carrying */
@@ -450,9 +480,9 @@ function drawYard(){if($('yard').hidden)return;if(!yd||!yd.at){$('yard').innerHT
  if(h!=yardHtml){const y=$('yard'),s=y.scrollTop,o=new Set([...y.querySelectorAll('details[open]')].map(e=>e.dataset.k));y.innerHTML=yardHtml=h;for(const e of y.querySelectorAll('details'))e.open=o.has(e.dataset.k);y.scrollTop=s}}
 /* one worktree: what it was for, where it stands, and what to do with it */
 let hover=null;const treePos=p=>sig.docked?.get(p)?.clone()||null;
-async function openShip(p){mark();closeTerm();yard(false);board(false);map(false);const me=ship={path:p};$('ship').hidden=false;$('vt').textContent=p.split('/').pop();$('vb').innerHTML='<p>Reading its history</p>';$('vd').innerHTML='';const q=treePos(p);if(q){follow=null;focus(q,46);if(!wide()){goal.y=4;goal.d=58}}
+async function openShip(p){mark();closeTerm();yard(false);board(false);map(false);const me=ship={path:p};$('ship').hidden=false;$('vd').hidden=false;$('bk').setAttribute('aria-pressed',false);$('vt').textContent=p.split('/').pop();$('vb').innerHTML='<p>Reading its history</p>';$('vd').innerHTML='';const q=treePos(p);if(q){follow=null;focus(q,46);if(!wide()){goal.y=4;goal.d=58}}
  try{const t=await get('/tree?path='+encodeURIComponent(p));if(ship!=me)return;me.t=t;if(!yd)loadYard();drawShip();if(!t.sum){me.wait=true;drawShip();await new Promise(r=>setTimeout(r,900));if(ship!=me)return;/* no summary for ships you only step past */try{t.sum=(await post('/about-tree',{path:p})).s}catch(e){t.nosum=e.message}me.wait=false;if(ship==me)drawShip()}}catch(e){if(ship==me)$('vb').innerHTML=`<p class="bad">${esc(e.message)}</p>`}}
-const shutShip=()=>{ship=null;$('ship').hidden=true};
+const shutShip=()=>{ship=null;$('ship').hidden=true;$('vd').hidden=false;$('bk').setAttribute('aria-pressed',false)};
 function drawShip(){const t=ship.t,s=t.story,when=x=>ago(x)=='now'?'just now':ago(x)+' ago',li=(a,f)=>`<ul>${a.map(x=>`<li>${f(x)}</li>`).join('')}</ul>`,open=new Set([...$('vb').querySelectorAll('details[open]')].map(e=>e.dataset.k)),fold=(k,h,b)=>`<details data-k="${k}"><summary>${h}</summary>${b}</details>`;
  $('vt').textContent=t.title||t.branch||t.name;$('vs').textContent=`${t.branch||'No branch'}, ${t.repo}, ${t.path}, ${gb(t.kb)}`;
  const stand=[];if(t.ncommits)stand.push(fold('c',`<em>${num(t.ncommits,'commit')} not in ${esc(t.base)}</em>${t.nlocal?t.nlocal==t.ncommits?', only on this Mac':`, ${t.nlocal} only on this Mac`:', pushed to GitHub'}`,li(t.commits,c=>esc(c.s))));
@@ -479,7 +509,7 @@ function askShut(p){const l=p=='*'?yd.trees.filter(t=>t.state=='done'):yd.trees.
  $('hb').innerHTML=say.map(s=>`<p>${esc(s)}</p>`).join('')+(one?'':`<ul>${l.map(t=>`<li>${esc(t.name)}, ${gb(t.kb)}</li>`).join('')}</ul>`);$('he').textContent='';$('he').className='';$('hg').hidden=false;$('hg').disabled=false;$('hc').textContent='Cancel';sheet('shut',true);$('hc').focus()}
 $('hg').onclick=()=>confirmed();
 async function closeTrees(){const l=shutting,bad=[];let kb=0,n=0;$('hg').disabled=true;for(const t of l){$('he').textContent=`Closing ${t.name}${l.length>1?` (${n+bad.length+1} of ${l.length})`:''}`;try{kb+=(await post('/close-tree',{path:t.path,token:t.token})).kb;n++}catch(e){bad.push(t.name+': '+e.message)}}
- $('hg').hidden=true;$('hc').textContent='OK';$('hb').innerHTML=bad.length?`<ul>${bad.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:'';$('he').className=bad.length?'bad':'';$('he').textContent=(n?`Closed ${n}.`:'Nothing was closed.')+(bad.length?` ${bad.length} left open, for the reasons above.`:'');await poll();await loadYard();if(ship&&!yd.trees.some(t=>t.path==ship.path)){shutShip();leave()}$('hc').focus()}
+ $('hg').hidden=true;$('hc').textContent='OK';$('hb').innerHTML=bad.length?`<ul>${bad.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`:'';$('he').className=bad.length?'bad':'';$('he').textContent=(n?`Closed ${n}.`:'Nothing was closed.')+(bad.length?` ${bad.length} left open, for the reasons above.`:'');await poll();await loadYard();if(ship?.path&&!yd.trees.some(t=>t.path==ship.path)){shutShip();leave()}$('hc').focus()}
 /* shutting an agent down */
 function askOff(id){const a=st.agents.find(a=>a.id==id);if(!a?.can)return;const w=up(a),n=a.subs.filter(s=>s.live).length;$('ht').textContent='Deorbit '+cut(a.title,60);
  $('hb').innerHTML=`${w?`<p style="color:var(--sig)">${holds(a)?'It is waiting for a task that is still running: '+esc(holdFor(a)):'It is working right now'}${n&&!holds(a)?', with '+num(n,'subagent')+' running':''}. That work stops partway.</p>`:''}<p>This ends its Claude session and closes it in herdr, along with anything it left running there. Its log stays on disk, so it can be resumed later. Files and worktrees are not touched.</p>`;
@@ -493,7 +523,47 @@ $('ncp').onclick=()=>(navigator.clipboard?navigator.clipboard.writeText($('nc2')
 $('hc').onclick=()=>sheet('shut',false);$('bw').onclick=()=>yard($('yard').hidden);
 $('ops').onclick=()=>board($('board').hidden);$('bm').onclick=()=>map($('map').hidden);
 $('newp').onsubmit=async e=>{e.preventDefault();const v=$('pn').value.trim();if(!v)return;try{await post('/project',{name:v});$('pn').value='';$('pe').textContent='Built. Move agents there from the menu at the top of their log.';await poll()}catch(x){$('pe').textContent=x.message}};
-addEventListener('keydown',e=>{if(e.key=='Escape'){sheet('new',false);sheet('cargo',false);if(!$('shut').hidden)sheet('shut',$('hg').disabled&&!$('hg').hidden);else{if($('yard').hidden&&$('board').hidden&&$('map').hidden){closeTerm();shutShip();leave()}board(false);map(false);yard(false)}}});
+addEventListener('keydown',e=>{if(e.key=='Escape'){if(!$('goals').hidden)return sheet('goals',false);sheet('new',false);sheet('cargo',false);if(!$('shut').hidden)sheet('shut',$('hg').disabled&&!$('hg').hidden);else{if($('yard').hidden&&$('board').hidden&&$('map').hidden){closeTerm();shutShip();leave()}board(false);map(false);yard(false)}}});
+
+/* ---------- contracts: your goals in the game, the watcher, the client's offers, what is open, and what was paid or missed ---------- */
+let forDeal=null,dealHtml='',kmsg='',openAt=null;const hours=m=>m<60?m+' min':(m/60).toFixed(1)+' hours',day=t=>new Date(t*1000).toLocaleString(undefined,{weekday:'long',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+const proofText=(c,me)=>{const e=c.proof;return e.kind=='merge'?`every commit of the branch ${e.branch} in ${e.repo} is in master`:e.kind=='backtest'?`a backtest with "${e.match}" in its config, branch or note finishes with a result`:`${me?'I':'you'} sign it off${e.what?': '+e.what:''}`};
+function openClient(){mark();closeTerm();yard(false);board(false);map(false);ship={client:true};$('ship').hidden=false;$('bk').setAttribute('aria-pressed',true);$('vd').hidden=true;$('vt').textContent='Contracts at '+here;dealHtml=kmsg='';
+ $('vb').innerHTML='<div id="kl"></div>';follow=null;focus(CLIENT,46);if(!wide()){goal.y=4;goal.d=58}drawClient()}
+function drawClient(){if(!ship?.client||!$('kl'))return;const K=st.contracts||{},l=deals(),a=K.asking?.[here]||{},when=x=>ago(x)=='now'?'just now':ago(x)+' ago',by=k=>l.filter(c=>c.state==k),v=K.visits?.[here],L=K.looked;
+ $('vs').textContent=`Wallet ${cr(K.wallet||0)}, from all stations`;
+ const msg=a.busy?'A client is reading the station and will dock with offers. This takes a minute or two.':kmsg||a.error||'';
+ const talk=c=>{const t=c.talk||[],w=(K.talking||[]).includes(c.id);return`<details data-k="m${c.id}"><summary>Messages${t.length?` <b>${t.length}</b>`:''}</summary>${t.map(x=>`<div class="tk ${x.who=='you'?'you':''}">${esc(x.s)}</div>`).join('')}${w?'<p>The client is writing</p>':''}<textarea data-k="t${c.id}" rows="2" aria-label="Message to the client about this contract" placeholder="Ask the client about this, or ask it to change"></textarea><div class="row"><button data-say="${c.id}" ${w?'disabled':''}>Send</button></div></details>`};
+ const card=(c,body,btns)=>`<div class="kc"><span class="pay">${cr(c.pay)}</span><b>${esc(c.title)}</b>${body}${btns?`<div class="row">${btns}</div>`:''}</div>`,brief=c=>`<details data-k="b${c.id}"><summary>Brief</summary><pre>${esc(c.brief)}</pre></details>`;
+ const offers=by('offered').map(c=>card(c,`<small>${c.until-Date.now()/1000<600?'<em>':''}This offer stands for ${until(c.until)} more${c.until-Date.now()/1000<600?'</em>':''}.</small><small>${c.size[0].toUpperCase()+c.size.slice(1)}, due ${num(c.days,'day')} after you accept. Pays when ${esc(proofText(c))}.</small>${c.why?`<small>For: ${esc(c.why)}</small>`:''}${brief(c)}${talk(c)}`,`<button class="go" data-deal="accept:${c.id}">Accept</button><button data-msg="${c.id}">Message</button><button data-deal="decline:${c.id}">Decline</button>`)).join('');
+ const open=by('open').sort((a,b)=>a.due-b.due).map(c=>{const n=(c.agents||[]).length,on=(c.agents||[]).filter(i=>st.agents.some(x=>x.id==i));
+  return card(c,`<small>${soon(c)?'<em>':''}Due in ${until(c.due)}${soon(c)?'</em>':''}, ${day(c.due)}. Pays when ${esc(proofText(c))}.</small><small>${n?`${num(n,'agent')} started on it, ${hours(c.minutes||0)} of agent time so far.`:'No agent has been started on it.'}</small>${brief(c)}${talk(c)}`,on.map(i=>`<button data-id="${i}">Open its agent</button>`).join('')+`<button data-brief="${c.id}">Start an agent on it</button><button data-msg="${c.id}">Message</button><button data-deal="sign:${c.id}">Sign off by hand</button>`)}).join('');
+ const paid=by('paid'),mins=paid.reduce((s,c)=>s+(c.minutes||0),0),got=paid.reduce((s,c)=>s+c.pay,0),ended=[...paid,...by('missed')].sort((a,b)=>b.done-a.done);
+ const led=ended.map(c=>c.state=='paid'?card(c,`<small>${c.by=='hand'?'Signed off by hand':'Delivered'} ${when(c.done)}${c.got?': '+esc(c.got):''}.${c.minutes?` ${hours(c.minutes)} of agent time.`:''}</small>`):`<div class="kc"><span class="pay">0</span><b>${esc(c.title)}</b><small><em>Missed its deadline ${when(c.done)}.</em> It would have paid ${cr(c.pay)}.</small></div>`).join('');
+ const h=`<h3>Your goals in the game</h3>${K.goals?.trim()?`<p class="sum goals">${esc(K.goals.trim())}</p>`:'<p>None written yet. Clients and the watcher work from these.</p>'}<div class="row"><button data-goals="1">${K.goals?.trim()?'Change goals':'Write goals'}</button><button class="go" id="ka" ${a.busy?'disabled':''}>Call a client here</button></div><p id="ke" class="${!a.busy&&msg?'bad':''}">${esc(msg)}</p>
+ <h3>The watcher</h3><p>${K.watch?`It follows your day and sends a client when you drift from your goals. Haiku looks every 15 minutes while this page is open. ${L?`Its last look, ${when(L.at)}: ${esc(L.why)}${L.send?'':' No client sent.'}`:'It has not looked yet.'}`:'It is off. Clients come only when you call them.'}</p><div class="row"><button data-watch="${K.watch?0:1}">${K.watch?'Stop the watcher':'Let it watch'}</button></div>
+ <h3>Offers</h3>${v?.why&&offers?`<p>The watcher sent this client ${when(v.at)}: ${esc(v.why)}</p>`:''}${offers||'<p>None.</p>'}<h3>Open contracts</h3>${open||'<p>None.</p>'}<h3>Paid and missed</h3>${ended.length?`<p>${num(paid.length,'contract')} paid here, ${cr(got)}${mins>=1?`, for ${hours(mins)} of agent time: ${Math.round(got*100/(mins/60))} cr per agent hour`:''}.</p>`:'<p>Nothing yet.</p>'}${led}`;
+ if(h!=dealHtml){const e=$('kl'),o=new Set([...e.querySelectorAll('details[open]')].map(x=>x.dataset.k)),typed=new Map([...e.querySelectorAll('textarea')].map(x=>[x.dataset.k,x.value])),f=document.activeElement?.dataset?.k,at=document.activeElement?.selectionStart;
+  e.innerHTML=dealHtml=h;for(const x of e.querySelectorAll('details'))x.open=o.has(x.dataset.k);for(const x of e.querySelectorAll('textarea')){x.value=typed.get(x.dataset.k)||'';if(x.dataset.k==f){x.focus({preventScroll:true});x.setSelectionRange(at,at)}}}}
+async function askClient(){kmsg='';try{await post('/ask-client',{project:here});await poll()}catch(e){kmsg=e.message}drawClient()}
+function msgDeal(id){const d=$('kl').querySelector(`details[data-k="m${id}"]`);if(d){d.open=true;d.querySelector('textarea').focus()}}
+async function sayDeal(id){const t=$('kl').querySelector(`textarea[data-k="t${id}"]`),text=t.value.trim();if(!text)return t.focus();kmsg='';try{await post('/contract-say',{id,text});t.value='';await poll()}catch(e){kmsg=e.message}drawClient()}
+/* your goals: one text for the whole game, changed whenever your aims change */
+function openGoals(){$('gg').value=st.contracts?.goals||'';$('ge').textContent='';sheet('goals',true);$('gg').focus()}
+$('goals').onsubmit=async e=>{e.preventDefault();try{await post('/goals',{text:$('gg').value});sheet('goals',false);await poll()}catch(x){$('ge').textContent=x.message}};$('gx').onclick=()=>sheet('goals',false);
+/* the brief is only a starting point: it opens in the New agent form, to be changed before anything starts. The agent started from it counts as the contract's cost */
+function briefFor(id){const c=deals().find(c=>c.id==id);if(!c)return;const e=c.proof,p=st.projects.find(p=>p.name==here),dir=e.kind=='merge'&&[...(p.dirs||[]),...st.folders].find(r=>r.split('/').pop()==e.repo);
+ openNew(dir||undefined,`${c.brief}\n\nThis is the contract "${c.title}". It is due ${day(c.due)}, and counts as delivered when ${proofText(c,true)}.${e.kind=='merge'?` Do the work on the branch ${e.branch} in its own worktree, and ask me before merging it to master.`:''}`,id)}
+/* your word instead of proof: allowed, but said out loud first and marked for good */
+function askSign(id){const c=deals().find(c=>c.id==id);if(!c)return;$('ht').textContent='Sign off '+cut(c.title,60);
+ $('hb').innerHTML=`<p>This pays ${cr(c.pay)} on your word that it is done. It stays marked as signed off by hand, and its crate is grey.</p>${c.proof.kind!='hand'?`<p>Left alone, it pays by itself once ${esc(proofText(c))}.</p>`:''}`;
+ $('he').textContent='';$('he').className='';$('hg').hidden=false;$('hg').disabled=false;$('hg').textContent='Sign off';$('hc').textContent='Cancel';sheet('shut',true);$('hc').focus();
+ confirmed=async()=>{$('hg').disabled=true;try{await post('/contract',{id,do:'sign'});sheet('shut',false);while(busyPoll)await new Promise(r=>setTimeout(r,50));await poll()}catch(e){$('he').className='bad';$('he').textContent=e.message;$('hg').hidden=true;$('hc').textContent='OK'}}}
+$('bk').onclick=()=>{if(ship?.client){shutShip();leave()}else openClient()};
+/* a client the watcher sent is announced once, wherever you are */
+function announce(){const K=st.contracts||{},seen=mem('visit',0),e=Object.entries(K.visits||{}).filter(([p,v])=>v.by=='watcher'&&v.at>seen&&K.list.some(c=>c.station==p&&c.state=='offered')).sort((a,b)=>b[1].at-a[1].at)[0];
+ if(openAt&&here==openAt&&!jump){openAt=null;openClient()}$('kn').hidden=!e;if(!e)return;$('kb').textContent='The watcher sent a client to '+e[0];$('kw').textContent=e[1].why;$('kn').dataset.at=e[1].at;$('kn').dataset.p=e[0]}
+$('kn').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=$('kn').dataset;keep('visit',+d.at);$('kn').hidden=true;if(b.id=='kv'){if(d.p==here)openClient();else{openAt=d.p;if(sel)$('cl').click();warp(d.p)}}};
 
 /* ---------- picking and camera ---------- */
 function focus(p,d){goal.x=p.x;goal.z=p.z;goal.y=0;goal.d=d;goal.pit=.66}
@@ -505,10 +575,10 @@ function leave(){if(sel||ship||jump)return;walk=null;follow=null;if(back&&back.h
 function aim(e){cam.updateMatrixWorld();ray.setFromCamera(new T.Vector2((e.clientX+cam.view.offsetX)/innerWidth*2-1,1-(e.clientY+cam.view.offsetY)/innerHeight*2),FLAT());
  return ray.intersectObjects(hits,false).map(x=>x.object.userData)}
 /* a finger is wider than a drone, so a touch that hits nothing tries a little around it */
-function touchAim(e){let h=aim(e);const real=h=>h.some(u=>u.drone||u.tree);if(e.pointerType!='touch'||real(h))return h;for(const r of[10,20])for(let i=0;i<8;i++){const g=aim({clientX:e.clientX+r*Math.cos(i*Math.PI/4),clientY:e.clientY+r*Math.sin(i*Math.PI/4)});if(real(g))return g}return h}
-function pick(e){const h=touchAim(e),d=h.find(u=>u.drone);if(d)return choose(d.drone.id);const w=h.find(u=>u.tree);if(w)return openShip(w.tree.path);const m=h.find(u=>u.deck)?.deck;if(m){follow=null;focus(m.pos,40)}}
+function touchAim(e){let h=aim(e);const real=h=>h.some(u=>u.drone||u.tree||u.client);if(e.pointerType!='touch'||real(h))return h;for(const r of[10,20])for(let i=0;i<8;i++){const g=aim({clientX:e.clientX+r*Math.cos(i*Math.PI/4),clientY:e.clientY+r*Math.sin(i*Math.PI/4)});if(real(g))return g}return h}
+function pick(e){const h=touchAim(e),d=h.find(u=>u.drone);if(d)return choose(d.drone.id);const w=h.find(u=>u.tree);if(w)return openShip(w.tree.path);if(h.some(u=>u.client))return openClient();const m=h.find(u=>u.deck)?.deck;if(m){follow=null;focus(m.pos,40)}}
 /* name the ship under the pointer */
-let aiming=0;cv.addEventListener('pointermove',e=>{if(e.buttons||aiming||e.pointerType=='touch')return;aiming=requestAnimationFrame(()=>{aiming=0;const h=aim(e);hover=h.find(u=>u.tree)?.tree||null;cv.style.cursor=hover||h.some(u=>u.drone||u.deck)?'pointer':''})});cv.addEventListener('pointerleave',()=>hover=null);
+let aiming=0;cv.addEventListener('pointermove',e=>{if(e.buttons||aiming||e.pointerType=='touch')return;aiming=requestAnimationFrame(()=>{aiming=0;const h=aim(e);hover=h.find(u=>u.tree)?.tree||null;cv.style.cursor=hover||h.some(u=>u.drone||u.deck||u.client)?'pointer':''})});cv.addEventListener('pointerleave',()=>hover=null);
 const flatCam=new T.PerspectiveCamera;function FLAT(){flatCam.copy(cam);flatCam.clearViewOffset();flatCam.updateProjectionMatrix();flatCam.updateMatrixWorld();return flatCam}
 $('bo').onclick=()=>{board(false);map(false);yard(false);if(!wide()){closeTerm();shutShip();back=null;walk=null;bare(false)}overview()};
 
