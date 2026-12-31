@@ -19,7 +19,7 @@ comp.addPass(new T.ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:'va
 
 /* planet: one enormous world under the station. The station hangs over its equator, so the ground streams past below instead of turning around a point */
 const C3=(r,g,b)=>new T.Color(r,g,b),NOISE=(()=>{let s=9;const d=new Uint8Array(32*32*32*4).map(()=>(s=Math.imul(s^s>>>15,s|1)+0x6d2b79f5|0)>>>24),x=new T.Data3DTexture(d,32,32,32);x.magFilter=x.minFilter=T.LinearFilter;x.wrapS=x.wrapT=x.wrapR=T.RepeatWrapping;x.needsUpdate=true;return x})();
-/* t: how far the clouds have changed shape, where the wind is in its cycle, how far the clouds have drifted over the ground */
+/* t: how far the clouds have changed shape (x) and how far they have drifted over the ground (z) */
 const pu={N:{value:NOISE},L:{value:SUN},t:{value:new T.Vector4(0,0,0,0)},A:{value:C3(0,0,0)},B:{value:C3(0,0,0)},C:{value:C3(0,0,0)},D:{value:C3(0,0,0)},H:{value:C3(0,0,0)},Q:{value:V(5,5,5)},S:{value:20},K:{value:.55},E:{value:1}};
 /* low ground, main ground, high ground, cloud, haze, stretch, seed, cloud cover. A gas giant has no ground, so it gets almost no relief */
 const PLANET={rust:[[.055,.02,.013],[.42,.15,.065],[.62,.36,.2],[.75,.62,.52],[1,.42,.18],[5,5,5],20,.55],ocean:[[.006,.03,.06],[.015,.12,.19],[.2,.26,.2],[.9,.95,1],[.3,.62,1],[4,4,4],51,1],
@@ -35,17 +35,17 @@ vec2 f5(vec3 q){float a=.5;vec2 s=vec2(0.);for(int i=0;i<5;i++){float v=a*nz(q).
 const planet=new T.Mesh(new T.SphereGeometry(1000,160,100),new T.ShaderMaterial({uniforms:pu,vertexShader:vs,fragmentShader:NZ+`
 varying vec3 n,w,p,lo;uniform vec3 L,A,B,C,D,H,Q;uniform float S,K,E;uniform vec4 t;float sm,eye;
 vec3 ry(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);}
-/* where the air at v was a while ago: bands at different latitudes slide past each other, and one storm in most 30 degree slices winds it around its eye */
-vec3 adv(vec3 v,float s){v=ry(v,s*.05*cos(v.y*9.));float id=floor(atan(v.z,v.x)/.5236);vec4 r=texture(N,vec3(id+.5,9.5,4.5)/32.);
- float lo=(id+.5)*.5236,la=(r.g-.5)*.4;vec3 c=vec3(cos(lo)*cos(la),sin(la),sin(lo)*cos(la));float d=1.-dot(v,c),g=step(.4,r.r)*exp(-d*(250.+r.b*500.));
- sm=g;eye=step(.4,r.r)*exp(-d*30000.);float a=s*g*2.8*sign(la),k=cos(a);return v*k+cross(c,v)*sin(a)+c*dot(c,v)*(1.-k);}
+/* a storm in some 30 degree slices winds the cloud around its eye. The shape is fixed: seen from orbit, weather stands almost still */
+vec3 adv(vec3 v){float id=floor(atan(v.z,v.x)/.5236);vec4 r=texture(N,vec3(id+.5,9.5,4.5)/32.);
+ float lo=(id+.5)*.5236,la=(r.g-.5)*.4;vec3 c=vec3(cos(lo)*cos(la),sin(la),sin(lo)*cos(la));float d=1.-dot(v,c),g=step(.6,r.r)*exp(-d*(300.+r.b*500.));
+ sm=g;eye=step(.6,r.r)*exp(-d*30000.);float a=g*2.4*sign(la),k=cos(a);return v*k+cross(c,v)*sin(a)+c*dot(c,v)*(1.-k);}
 /* cloud here, and cloud a little towards the sun, which is what shades this spot */
-vec3 cld(vec3 v,float s){v=adv(v,s);vec3 x=v*vec3(7.,15.,7.)+30.;x+=.4*sin(x.yzx*1.3+t.x)+.22*sin(x.zxy*2.9-2.*t.x+1.7);vec2 c=f5(x);return vec3(c.x,f5(x+lo*vec3(7.,15.,7.)*.006).x,c.y);}
-vec3 clouds(vec3 v){v=ry(v,t.z);float f=t.y,m=abs(1.-2.*f);vec3 a=cld(v,1.+f),b=cld(v,1.+fract(f+.5)),c=mix(a,b,m);c.xy=(c.xy-.5)/sqrt(m*m+(1.-m)*(1.-m))+.5+sm*.16-eye*.5;return c;}
+vec3 clouds(vec3 v){v=adv(ry(v,t.z));vec3 x=v*vec3(7.,13.,7.)+30.;x+=.16*sin(x.yzx*1.3+t.x)+.09*sin(x.zxy*2.9-2.*t.x+1.7);vec2 c=fb(x);float e=(f5(x*10.).x-.5)*.14+sm*.16-eye*.5;
+ return vec3(c.x+e,fb(x+lo*vec3(7.,13.,7.)*.006).x+e,c.y);}
 void main(){vec3 q=p*Q+S;float fine=E*(1.-smoothstep(.0006,.0025,length(fwidth(p))));
-vec2 a2=fb(q),b2=fb(q*2.+a2.x*3.5);float a=a2.x,b=b2.x,r=smoothstep(0.,.25,abs(f5(q*3.+b).x-.5)*2.),g=f5(q*26.+a).x*fine;
-vec3 c=mix(A,B,smoothstep(.3,.68,a));c=mix(c,C,smoothstep(.5,.75,b)*.6);c*=(.55+.6*r)*(.8+.4*g);
-vec3 cd=clouds(p);float cl=smoothstep(.52,.76,cd.x)*K,sh=smoothstep(.52,.76,cd.y)*K;
+vec2 a2=fb(q),b2=fb(q*2.+a2.x*mix(3.5,1.,E));float a=a2.x,b=b2.x,r=smoothstep(0.,.18,abs(f5(q*3.+b*mix(1.,.4,E)).x-.5)*2.),g=f5(q*26.+a).x*fine;
+vec3 c=mix(A,B,smoothstep(.5-.12/E,.5+.1/E,a));c=mix(c,C,smoothstep(.62-.07/E,.62+.07/E,b)*.6);c*=(.76+.28*r)*(.8+.4*g);
+vec3 cd=clouds(p);float cl=smoothstep(.5,.68,cd.x)*K,sh=smoothstep(.5,.68,cd.y)*K;
 /* relief: the slope of the height across the screen tilts the surface towards or away from the sun */
 float ht=mix(a2.y*.5+b2.y*.3+r*.1+g*.05,cd.z*.5,cl)*fine;vec3 X=dFdx(w),Y=dFdy(w),r1=cross(Y,n),r2=cross(n,X);float det=dot(X,r1);
 vec3 nb=normalize(abs(det)*n-sign(det)*(dFdx(ht)*r1+dFdy(ht)*r2)*26.);
@@ -55,7 +55,7 @@ float d=dot(n,L),k=smoothstep(-.08,.75,d)*clamp(1.+(dot(nb,L)-d)*1.6,.3,1.9);vec
 float dusk=smoothstep(-.1,.08,d)*(1.-smoothstep(.08,.4,d));c*=mix(vec3(1.),H*1.5+.15,dusk*.75);
 gl_FragColor=vec4(c*k*.2+H*f*smoothstep(-.25,.5,d)*.5,1.);}`}));
 const SPIN=V(-.5,.15,-.85).normalize();planet.quaternion.setFromUnitVectors(V(0,1,0),SPIN);planet.position.set(90,-1160,-330); sc.add(planet);
-let planetAge=0;function turnPlanet(dt){planetAge+=dt;planet.rotateY(dt*.002);pu.t.value.set(planetAge*.02%6.2832,planetAge/90%1,planetAge*.0012%6.2832,0)}
+let planetAge=0;function turnPlanet(dt){planetAge+=dt;planet.rotateY(dt*.0014);pu.t.value.set(planetAge*.006%6.2832,0,planetAge*.0005%6.2832,0)}
 const air=new T.Mesh(new T.SphereGeometry(1026,120,80),new T.ShaderMaterial({uniforms:pu,vertexShader:vs,side:T.BackSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  fragmentShader:'varying vec3 n,w,p;uniform vec3 L,H;void main(){float f=max(dot(normalize(w-cameraPosition),n),0.);gl_FragColor=vec4(H*pow(f*3.2,2.2)*.55*smoothstep(-.3,.5,dot(n,L)),1.);}'}));
 air.position.copy(planet.position); sc.add(air);
