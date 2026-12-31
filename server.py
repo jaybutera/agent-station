@@ -505,6 +505,19 @@ def folders(c):
     return out + [t['path'] for t in trees.found['trees'] if t['path'] not in out]
 
 
+def trust(pane):
+    """Answer Yes when a Claude that is starting asks whether it may trust the folder, which it does for every new one and always
+    for the home folder. No is chosen at first, so Enter is only sent once the screen shows Yes chosen. True when Claude is ready."""
+    for _ in range(60):
+        screen = herdr('agent', 'read', pane, '--source', 'visible', '--format', 'text')[1]
+        if 'Trust this folder?' in screen:
+            herdr('agent', 'send-keys', pane, 'enter' if re.search(r'❯\s*Yes, I trust', screen) else 'down')
+        elif 'bypass permissions on' in screen:          # under the input box. Before it is drawn herdr already says idle, and a message gets lost
+            return herdr('agent', 'wait', pane, '--until', 'idle', '--timeout', '20000', timeout=30)[0] == 0
+        time.sleep(.3)
+    return False
+
+
 def open_claude(sid, path, *args):
     """Start Claude in a new herdr workspace. Returns its pane, or None and what went wrong, with the workspace closed again."""
     code, out = herdr('workspace', 'create', '--cwd', path, '--label', os.path.basename(path), '--no-focus')
@@ -513,7 +526,7 @@ def open_claude(sid, path, *args):
     r = json.loads(out)['result']
     pane, ws = r['root_pane']['pane_id'], r['workspace']['workspace_id']
     code, out = herdr('agent', 'start', 'st-' + sid[:8], '--kind', 'claude', '--pane', pane, '--timeout', '30000', '--', *args, '--dangerously-skip-permissions', timeout=40)
-    if code:
+    if code and not ('agent_not_ready' in out and trust(pane)):
         herdr('workspace', 'close', ws)
         return None, 'It did not start. ' + out[:250]
     return pane, None

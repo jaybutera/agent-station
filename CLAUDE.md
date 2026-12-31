@@ -14,6 +14,7 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_models.py       # which model an agent runs on, which picks its ship
     python3 -B test_usage.py        # the Claude plan's limits, from Claude Code's cache
     python3 -B test_phone.py        # only the owner's own phone gets in over Tailscale
+    python3 -B test_trust.py        # Claude's question whether to trust a folder is answered with Yes
     sh phone.sh                     # opens it to the phone and prints the address; `sh phone.sh off` stops that
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
     uv run --no-project --with playwright python test_mobile.py [screenshot folder] # the phone layout, by touch
