@@ -57,6 +57,18 @@ with sync_playwright() as p:
         assert g.is_visible('#ka') and not low, 'the client is a tab, and its buttons are big enough for a thumb'
         g.tap('#ship [data-back]')
         assert not g.is_visible('#ship') and g.is_visible('#rows'), 'Back leaves it'
+        g.tap('#bd')
+        g.wait_for_timeout(600)
+        snap('defences')
+        low = g.evaluate("[...document.querySelectorAll('#vb button')].filter(b=>b.getBoundingClientRect().height<44).length")
+        assert g.is_visible('#gl') and not low, 'the defences are a tab too'
+        g.locator('[data-man="1"]').first.tap()
+        g.wait_for_timeout(1500)
+        snap('gun')
+        assert g.is_visible('#sight') and g.locator('[data-man="0"]').bounding_box()['height'] >= 44, 'the gun works by touch, with a button to leave it'
+        g.tap('[data-man="0"]')
+        g.wait_for_timeout(1000)
+        assert g.is_visible('#rows') and not g.is_visible('#sight')
         g.tap('#bl')
         assert not g.is_visible('#rows'), 'the list can be hidden to see the whole station'
         g.wait_for_timeout(1200)

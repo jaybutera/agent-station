@@ -114,6 +114,28 @@ with sync_playwright() as p:
     g.keyboard.press('Escape')
     wait(2500)
     assert dist() == far and not g.is_visible('#ship'), 'closing it zooms back out'
+    g.click('#bd')                                               # the defences: what stands here, what can be bought, what is broken
+    wait(400)
+    assert g.is_visible('#gl') and g.locator('[data-def=lure]').count() == 1 and 'Wallet' in g.inner_text('#vs'), 'the defence panel'
+    shot('defences')
+    g.keyboard.press('Escape')
+    wait(2500)
+    assert dist() == far, 'closing it zooms back out'
+    # a pretend raid, run fast and in this page only: nothing is sent to the server. With no guns raiders do harm and leave, with many they are shot down, and your own gun hits what it aims at
+    got = g.evaluate('''async()=>{while(busyPoll)await new Promise(r=>setTimeout(r,30));busyPoll=true;const was={r:report,d:st.defense},out={};report=async()=>{};let t=performance.now()/1000;
+      const raid=(kinds,me)=>{endWar();for(const o of part.guns.values())wipe(o.g);part.guns.clear();st.defense={...was.d,raid:null,damage:{},items:{[here]:kinds.map((k,i)=>({id:'t'+i,kind:k,mount:i}))}};first=true;defend();first=false;startWar({id:'t',small:2,heavy:0,loot:100});
+        for(let i=0;i<30*170&&war.foes.length;i++){if(me){gunner.on=true;const f=war.foes[0],q=f.pos.clone().addScaledVector(f.vel,f.pos.distanceTo(nestAt())/FAST).sub(nestAt());gunner.yaw=Math.atan2(q.x,q.z);gunner.pit=Math.atan2(q.y,Math.hypot(q.x,q.z));gunner.fire=true}battle(1/30,t+=1/30)}
+        gunner.on=gunner.fire=false;const r={left:war.foes.length,killed:war.killed,hurt:Object.values(war.dmg).reduce((a,b)=>a+b,0),stolen:war.stolen,scars:part.sites.length};endWar();return r};
+      out.none=raid([]);out.many=raid(['rail','rail','rapid','rapid','rail']);out.me=raid([],true);st.defense=was.d;report=was.r;first=true;for(const o of part.guns.values())wipe(o.g);part.guns.clear();refresh();first=false;out.tags=document.querySelectorAll('.foe').length;busyPoll=false;return out}''')
+    assert got['none']['left'] == 0 and got['none']['killed'] == 0 and got['none']['stolen'] and got['none']['hurt'] == got['none']['scars'], got
+    assert got['many']['killed'] == 2 and not got['many']['stolen'] and got['me']['killed'] >= 1 and not got['tags'], got
+    g.evaluate('man(true)')
+    wait(1500)
+    shot('gun')
+    assert g.is_visible('#sight') and not g.is_visible('#list'), 'on the gun only the sight is left'
+    g.keyboard.press('Escape')
+    wait(2500)
+    assert not g.is_visible('#sight') and g.is_visible('#list') and g.evaluate('cam.fov') == 34, 'and Escape gets off it'
     for button, panel in (('#ops', '#board'), ('#bw', '#yard'), ('#bm', '#map')):
         g.click(button)
         wait(700)

@@ -6,7 +6,7 @@
 Reads Claude Code transcripts (~/.claude/projects) and herdr's agent list. The only things it
 can change: start an agent in herdr or reopen a closed one, shut one down, send a prompt to one, and bring an agent's pane to the front in herdr,
 and close a git worktree you confirm (trees.py).
-It also keeps its own projects.json, state.json and contracts.json, and has Fable write contract offers when you ask for them. It binds to 127.0.0.1 and refuses requests that another website could make.
+It also keeps its own projects.json, state.json, contracts.json and defense.json, and has Fable write contract offers when you ask for them. It binds to 127.0.0.1 and refuses requests that another website could make.
 Your own phone can reach it through `tailscale serve` (phone.sh); every other machine on the tailnet is refused.
 """
 import glob, gzip, json, os, re, subprocess, sys, threading, time, urllib.request, uuid
@@ -14,7 +14,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-import contracts, trees
+import contracts, defense, trees
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.expanduser('~/.claude/projects')
@@ -757,6 +757,17 @@ def deal(d):
     return (409, {'error': err}) if err else (200, {'ok': True})
 
 
+def earned(s=None):
+    """Credits that contracts ever paid."""
+    return (s['contracts']['wallet'] if s else sum(c['pay'] for c in contracts.load()['list'] if c['state'] == 'paid')) * 100
+
+
+def guard(station, s):
+    """The defences and the raid for the page. `station` is the one it shows: that is where raiders come."""
+    p, now, got = next((p for p in s['projects'] if p['name'] == station), None), time.time(), earned(s)
+    return defense.view(defense.tick(now, p and station, p and p['kind'], got), now, got)
+
+
 def station_facts(station, now):
     """What a client knows about a station: your goals, the work that is open there, and the contracts so far."""
     d, names = contracts.load(), list(repo_paths(station))
@@ -1180,6 +1191,9 @@ def state():
         for m in made:
             if 'seen' not in m:
                 m['seen'], hold[0], slow[0] = now, 0, 0
+                for p in c['projects']:              # work repairs the station it was done for
+                    if m['repo'] in [os.path.basename(x.rstrip('/')) for x in p.get('repos', [])]:
+                        defense.patch(p['name'])
             if 'by' not in m:                        # the agent's log may get the command a moment after the commit is made
                 who = made_by(m, ran)
                 if who or now - m['seen'] > 6:
@@ -1234,7 +1248,7 @@ def refusal(host, via):
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8'}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
        "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-FILES = {'/': 'live.html', '/live.js': 'live.js', '/engine.js': 'engine.js'}
+FILES = {'/': 'live.html', '/live.js': 'live.js', '/engine.js': 'engine.js', '/defense.js': 'defense.js'}
 
 
 class H(BaseHTTPRequestHandler):
@@ -1269,7 +1283,8 @@ class H(BaseHTTPRequestHandler):
                 f = os.path.join(HERE, FILES.get(u.path) or u.path[1:])
                 return self.reply(200, open(f, 'rb').read(), TYPES[os.path.splitext(f)[1]])
             if u.path == '/state':
-                return self.reply(200, state())
+                s = state()
+                return self.reply(200, {**s, 'defense': guard(q.get('at'), s)} if 'contracts' in s else s)
             if u.path == '/trees':
                 trees.refresh(older=0 if q.get('now') else 60)
                 return self.reply(200, {**trees.found, 'trees': [{**t, 'title': title_of(t)} for t in trees.found['trees']], 'kept': trees.kept()})
@@ -1320,6 +1335,13 @@ class H(BaseHTTPRequestHandler):
                 return self.reply(*talk(d))
             if self.path == '/ask-client':
                 return self.reply(*ask_client(d.get('project')))
+            if self.path == '/defense':
+                p = next((p for p in conf()['projects'] if p['name'] == d.get('station')), None)
+                err = defense.act(d, p['name'], p['kind'], time.time(), earned()) if p else 'No such station'
+                return self.reply(409 if err else 200, {'error': err} if err else {'ok': True})
+            if self.path == '/raid':
+                err = defense.fight(d, time.time())
+                return self.reply(409 if err else 200, {'error': err} if err else {'ok': True})
             if self.path == '/contract':
                 return self.reply(*deal(d))
             if self.path in ('/move', '/aside', '/project'):

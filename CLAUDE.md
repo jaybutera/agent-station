@@ -16,6 +16,7 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_usage.py        # the Claude plan's limits, from Claude Code's cache
     python3 -B test_phone.py        # only the owner's own phone gets in over Tailscale
     python3 -B test_contracts.py    # a contract pays on proof, misses its deadline, or is signed off by hand; when the watcher may look
+    python3 -B test_defense.py      # credits buy defences, raids come and end, and a page's report is checked
     python3 -B test_trust.py        # Claude's question whether to trust a folder is answered with Yes
     sh phone.sh                     # opens it to the phone and prints the address; `sh phone.sh off` stops that
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
@@ -30,11 +31,12 @@ Run all tests before committing. When a change is visual, take screenshots and l
   git, and `~/docs/yt-channel/stats.md`. A source that is down is left out, never faked.
 - `trees.py`: the worktree scan, what depends on each one, and closing. Also a command: `python3 -B trees.py close <folder>`.
 - `contracts.py`: the contract store, the checks on what the client writes, and the proofs (`merged`, `ran`).
+- `defense.py`: what was bought for each station, when raiders come, the damage, and every credit spent. `defense.js`: guns, raiders, damage and your own gun.
 - `engine.js`: planet, materials, block shapes, camera, sound. `live.js`: stations, drones, panels, warp. `live.html`: markup and styles.
 - `projects.json`: stations and the rules that sort agents into them. An agent no rule knows joins the station of an agent in
   the same herdr workspace (`join` in `server.py`), so a branched session always gets a ship.
 - `lib/`: three.js r147, vendored. `mockup/`: the first fake-data prototype, not served.
-- Not in git: `contracts.json` (your goals, offers, contracts and the wallet: never delete it), `state.json` (agents moved or set aside), `trees-seen.json` and `trees-about.json` (caches),
+- Not in git: `contracts.json` (your goals, offers, contracts and the wallet: never delete it), `defense.json` (what those credits bought: never delete it either), `state.json` (agents moved or set aside), `trees-seen.json` and `trees-about.json` (caches),
   `kept/` (files saved from closed worktrees, which may be the only copy: never delete it).
 
 ## Waiting is not finished
@@ -74,6 +76,24 @@ the work decks with offers. An accepted offer is a contract with a deadline. The
   contracts accepted on this visit: a lamp is an open one (station colour, orange in its last day, red when missed), a crate is a paid one, carried over from
   the hatch like a commit when it is paid while you watch. A client the watcher sent is announced once at the top of the page, as a client that arrived.
 - New rules in `contracts.py` need a case in `test_contracts.py`. Test client, talk and watcher calls on a copy with its own `contracts.json`, not on the user's.
+
+## Defences and raids
+
+Raiders attack now and then, as in Factorio, and look like EVE's pirates. The user asked for a few items to start with, and more later: a new one needs
+a price in `ITEMS` (`defense.py`), an entry in `GUN` and a shape in `gunGeo` (`defense.js`).
+
+- Money comes only from contracts. Shooting raiders down pays nothing. The wallet is what contracts ever paid minus `spent` in `defense.json`; `contracts.json` is not touched.
+- The server decides when a raid comes (two to six hours apart, only while a page is open, at the station on screen, never within five minutes of coming back)
+  and how strong it is (`size`: it follows the credits ever earned). There is a minute of warning. The panel can lure one at once.
+- One page claims the raid, flies it (`battle`) and reports once. A raid that no page finished in five minutes is settled in `settle` from the guns that stand
+  there, so closing the page is no way out. With reduced motion the page never flies one.
+- What is at stake: parts look shot up until they are repaired, a gun can be knocked out, and one raider robs the core of a fifth of the wallet, 200 cr at most.
+  Shot down before it is gone, the money is kept. Damage never touches agents, worktrees or anything real.
+- Repairs cost 50 cr for one level, and every commit to a station's repos repairs one level there for free, so real work mends it when there is no money.
+- Your own gun on the tower is free and always there. Alone it should manage the first small raids and lose against big ones: keep that when changing numbers,
+  by flying raids fast in the page as `test_page.py` does.
+- Damage shows at fixed places on each part (`HURT`). A new building needs an entry there and its name in `PARTS`. The shield is seen only where it stops a shot, never as a dome.
+- Test raids on a copy with its own `defense.json` and `contracts.json`. `test_page.py` flies its raids in the page only and reports nothing.
 
 ## On the phone
 
