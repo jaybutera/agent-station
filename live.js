@@ -63,7 +63,7 @@ function build(){
   part.towers=[...Array(8)].map((_,i)=>{const x=-18.5+(i%4)*5,z=24.8+(i/4|0)*6,b=new Kit,l=new Kit,o=new Kit;b.cyl(M.dark,1.9,1.2,x,1.2,z);for(let j=0;j<4;j++){b.cyl(M.mid,1.55,.45,x,2.2+j*1.15,z);l.cyl(h.g,1.35,.7,x,2.75+j*1.15,z);o.cyl(lampOff,1.35,.7,x,2.75+j*1.15,z)}b.cyl(M.hull,1.85,1.1,x,7.2,z,1.2);world.add(b.out());const r={l:l.out(),o:o.out()};world.add(r.l,r.o);return r});
   tag('',()=>{const b=st.facts.backtests;return b?{p:V(-11,9.4,28),h:`Backtest towers <b>${b.running.length}</b> of ${b.slots} running${b.queued?`<em>${b.queued} queued</em>`:!b.running.length&&view.d<190?', last run '+ago(b.last)+' ago':''}`}:null});
   tag('',()=>{const b=st.facts.backtests;if(!b)return null;const f=b.week.filter(j=>!j.ok).length;return{p:V(34,6.6,28),h:`Backtests this week <b>${b.week.length}</b>`+(view.d<150?`, ${b.week.filter(j=>j.r>0).length} made money, ${f} failed to run`:'')}});
-  tag('',()=>{const c=st.facts.code;return c?{p:V(66,8,24),h:c.loaded?`<button data-cargo="1">Cargo ship loading <b>${c.loaded}</b> unpushed commits</button>`:'Cargo dock, everything is pushed'}:null});plat(k,66,28,14,24,h,'#4a4334','#d9b25a');truss(k,57,28,6,true)}
+  tag('',()=>{const c=st.facts.code;return c?{p:V(66,8,24),h:!part.ship?(c.loaded?`<button data-cargo="1">Next cargo ship on its way, ${num(c.loaded,'unpushed commit')}</button>`:'Cargo ship left with the push, the next one is on its way'):c.loaded?`<button data-cargo="1">Cargo ship loading <b>${c.loaded}</b> unpushed commits</button>`:'Cargo dock, everything is pushed'}:null});plat(k,66,28,14,24,h,'#4a4334','#d9b25a');truss(k,57,28,6,true)}
  if((st.projects.find(p=>p.name==here).repos||[]).length){plat(k,29,54,88,22,h,'#22272c','#7d8a94');shed(k);newCrew();truss(k,12,41,12,false);truss(k,46,40,10,false);
   const name=(cls,f)=>tag(cls,()=>{const t=f(),p=t&&treePos(t.path);return p?{p:p.add(V(0,2.4,0)),h:`${esc(t.title||t.branch||t.name)}<small>${holdsText(t)}</small><small>${esc(t.branch||t.name)}, ${gb(t.kb)}</small>`}:null});name('shp',()=>hover);name('shp',()=>ship&&ship.path!=hover?.path&&parked().find(t=>t.path==ship.path));
   /* close up, every ship says what it is about */
@@ -129,7 +129,7 @@ function refresh(){const w=st.work[here],F=st.facts;tanks();client();(part.hours
   const s=b.week.map(j=>j.id).join()+'|'+b.queued;if(sig.yard!=s){const old=sig.ids;if(old)b.week.filter(j=>!old.has(j.id)).slice(0,3).forEach((_,i)=>fly({small:true,pad:V(34,6,28),wait:3,delay:i*2}));sig.ids=new Set(b.week.map(j=>j.id));sig.yard=s;
    if(part.yard)wipe(part.yard);const k=new Kit;b.week.slice().reverse().slice(0,168).forEach((j,i)=>{const c=i%14,r=(i/14|0)%4,y=i/56|0;crate(k,!j.ok?'#c2414d':j.r>0?color:'#8d8a82',2.3,1.45,2.7,34-17.5+c*2.7,1.4+y*1.55,28-5+r*3.3,i)});
    for(let i=0;i<Math.min(b.queued,12);i++)k.box(tint('#ff8a3c').p,1.6,1.3,1.6,-1.5+(i%3)*2.4,1.3+(i/12|0)*1.4,23.5+(i/3|0)*2.4);part.yard=k.out();world.add(part.yard)}}
- if(kind=='research'&&F.code){const c=F.code;if(sig.push&&sig.push!=c.last)fly({big:true,n:c.sent,pad:V(66,3.4,30),leave:true});sig.push=c.last;const aboard=Math.max(0,c.loaded-(pend.get('cargo')||0));if(sig.load!=aboard){sig.load=aboard;if(part.ship)wipe(part.ship);part.ship=freighter(aboard);put(part.ship,66,3.4,30)}}
+ if(kind=='research'&&F.code){const c=F.code;if(sig.push&&sig.push!=c.last&&!calm&&!jump)sig.due=true;sig.push=c.last;freight(Math.max(0,c.loaded-(pend.get('cargo')||0)))}
  {const l=sig.list=parked(),s=l.map(t=>[t.path,t.state,onShip(t),t.local,t.edits,t.use]).join()+[...coming]+'|'+(part.crew?.job?.path||'');if(sig.trees!=s&&(l.length||sig.berths)){sig.trees=s;const old=sig.docked,was=sig.was;
   if(!sig.berths&&l.length){const m=mem('berths-'+here);if(m&&l.length<=m.cap&&m.cap<=l.length+18){sig.cap=m.cap;sig.berths=new Map(m.at)}}
   if(!sig.berths||l.length>sig.cap){sig.cap=l.length+6;sig.berths=new Map(l.map((t,i)=>[t.path,i]))}else{const now=new Set(l.map(t=>t.path));for(const p of[...sig.berths.keys()])if(!now.has(p))sig.berths.delete(p);
@@ -175,14 +175,23 @@ function client(){const all=deals(),l=aboard(),was=sig.dealt,offers=all.some(c=>
  else if(sig.cl=='in'&&!want){sig.cl='out';if(part.client){wipe(part.client);part.client=null}if(!calm&&!jump)fly({geo:clientGeo(l,false),pad:CLIENT,leave:true,wait:1.5})}
  const s=sig.cl+l.map(c=>[c.id,c.state,c.by,soon(c),pend.has('deal:'+c.id)]).join()+'|'+offers;if(sig.client==s)return;sig.client=s;if(part.client)wipe(part.client);part.client=null;
  if(sig.cl=='in'){part.client=clientGeo(l,offers);put(part.client,CLIENT.x,CLIENT.y,CLIENT.z)}}
-/* flights: a shuttle brings each finished backtest, a cargo ship leaves on each push */
+/* the cargo ship. On a push the ship at the dock itself leaves, with the crates it has. The dock is empty for a while, then the next one flies in with what is still not pushed */
+const CARGODOCK=V(66,3.4,30);
+function freight(n){
+ if(sig.away){if(sig.away=='out'){sig.load=n;sig.due=false}return}/* the one flying in keeps its load until it has landed, and leaves again if there was a push meanwhile */
+ if(sig.due&&part.ship){if(hauls.some(h=>h.key=='cargo'&&h.step))return;/* a crate on its way is set down first */
+  const g=part.ship;part.ship=null;sig.due=false;sig.away='out';sig.load=n;
+  return fly({geo:g,big:true,pad:CARGODOCK,leave:true,wait:1.5,gone:()=>{sig.away='in';fly({big:true,n:sig.load,pad:CARGODOCK,delay:8,stay:()=>{sig.away=null;dock(sig.load);refresh()}})}})}
+ if(sig.load!=n||!part.ship)dock(n)}
+function dock(n){sig.load=n;if(part.ship)wipe(part.ship);part.ship=freighter(n);put(part.ship,CARGODOCK.x,CARGODOCK.y,CARGODOCK.z)}
+/* flights: a shuttle brings each finished backtest, cargo and client ships come and go */
 function fly(o){let g;if(o.geo)g=o.geo;else if(o.big)g=freighter(o.n);else if(o.ship){const k=new Kit;shipAt(k,{...o.ship,edits:0},V(0,0,0));g=k.out()}else g=shipGeo(color);world.add(g);g.visible=false;
- const b=o.ship?-shipL(o.ship)/2-.53:0,jet=o.geo?jets([[.95,.35,-7.81,.36],[-.95,.35,-7.81,.36]],4.5):o.big?jets([[1.4,0,-12.02,.5],[-1.4,0,-12.02,.5]],6):o.ship?jets([[1.16,.02,b,.14],[-1.16,.02,b,.14],[.42,-.06,b,.18],[-.42,-.06,b,.18]],2.4):jets([[.9,0,-4.86,.3],[-.9,0,-4.86,.3]],3.2);g.add(jet);
- flights.push({g,jet,was:0,thr:0,t:-(o.delay||0),leave:!!o.leave,stay:o.stay,big:o.big||!!o.geo,wait:o.wait||.5,pad:o.pad,dir:V(o.ship?.1:o.big||o.geo?.12:.35,.2,o.leave&&(o.big||o.ship||o.geo)?1:-1).normalize()})}
+ const b=o.ship?-shipL(o.ship)/2-.53:0,jet=o.big?jets([[1.4,0,-12.02,.5],[-1.4,0,-12.02,.5]],6):o.geo?jets([[.95,.35,-7.81,.36],[-.95,.35,-7.81,.36]],4.5):o.ship?jets([[1.16,.02,b,.14],[-1.16,.02,b,.14],[.42,-.06,b,.18],[-.42,-.06,b,.18]],2.4):jets([[.9,0,-4.86,.3],[-.9,0,-4.86,.3]],3.2);g.add(jet);
+ flights.push({g,jet,was:0,thr:0,t:-(o.delay||0),leave:!!o.leave,stay:o.stay,gone:o.gone,big:o.big||!!o.geo,wait:o.wait||.5,pad:o.pad,dir:V(o.ship?.1:o.big||o.geo?.12:.35,.2,o.leave&&(o.big||o.ship||o.geo)?1:-1).normalize()})}
 function ships(dt){for(const f of[...flights]){f.t+=dt;if(f.t<0)continue;f.g.visible=true;const land=f.leave?1:Math.min(f.t/5,1),u=Math.max(f.t-(f.leave?f.wait:5+f.wait),0),d=land<1?1500*Math.pow(1-land,5):u*u*u*(f.big?1.1:2.6),tilt=Math.min(1,d/14);
  /* engines light before it moves off, and throttle down as it comes in */f.thr+=(Math.min(1,Math.abs(d-f.was)/Math.max(dt,1e-3)/(f.big?22:40)+(f.leave?Math.min(.22,f.t/f.wait*.22):0))-f.thr)*Math.min(1,dt*6);f.was=d;throttle(f.jet,f.thr,f.t,0);
  f.g.position.copy(f.pad).addScaledVector(f.dir,d);f.g.position.y+=Math.min(d*.7,9);const way=V(f.dir.x*(f.leave||f.stay?tilt:1),f.dir.y*tilt,f.dir.z).multiplyScalar(land<1||f.stay?-1:1);f.g.lookAt(f.g.position.clone().add(way));
- if(u>9||f.stay&&land==1){wipe(f.g);flights.splice(flights.indexOf(f),1);f.stay?.()}}}
+ if(u>9||f.stay&&land==1){wipe(f.g);flights.splice(flights.indexOf(f),1);f.stay?.();f.gone?.()}}}
 
 const STATUS={busy:glow('#5dff96',1.25),hold:glow('#3aa8ff',1.5),ask:glow('#ff8a1c',1.5),cut:glow('#ff3a48',1.5),done:glow('#cfe0ea',1)};
 /* ---------- drones: big ones are agents, small ones are subagents. The hull is the model ---------- */
@@ -259,8 +268,8 @@ function haul(dt){const used=new Set;let hatch=false;for(const h of[...hauls]){
   if(!h.step){if(hatch)continue;hatch=true;if(!h.g){h.g=crate(new Kit,h.col||LOCAL,...CR,0,0,0).out();world.add(h.g)}h.up=Math.min(1,h.up+dt/1.1);h.g.position.copy(HATCH).add(V(0,-.57*(1-h.up),0));
    h.d=h.by&&(drones.get(h.by)||drones.get(h.by.split('/')[0]))||part.tug}
   else if(h.d!=part.tug&&drones.get(h.d.id)!=h.d){done(h);continue}
-  const d=h.d;if(used.has(d))continue;used.add(d);d.haul=h;h.t+=dt;const at=h.step?dest(h):HATCH;if(!at||h.t>45){done(h);continue}
-  h.low=flat2(d.pos,at)<.25;h.to=at.clone().add(V(0,grip(d)+(h.low&&h.up==1?0:h.step?3:1.6),0));
+  const d=h.d;if(used.has(d))continue;used.add(d);d.haul=h;const off=h.step&&h.key=='cargo'&&!part.ship;/* no cargo ship at the dock: it holds the crate above the hatch until the next one has landed */if(!off)h.t+=dt;const at=h.step&&!off?dest(h):HATCH;if(!at||h.t>45){done(h);continue}
+  h.low=!off&&flat2(d.pos,at)<.25;h.to=at.clone().add(V(0,grip(d)+(h.low&&h.up==1?0:h.step?3:1.6),0));
   if(h.low&&h.up==1&&d.pos.distanceTo(h.to)<.06&&Math.abs(Math.sin(d.g.rotation.y))<.05&&upright(d)){if(h.step)done(h);else{h.step=1;h.low=false;h.to=d.pos.clone().add(V(0,2,0))}}}
  const g=part.tug;if(g){const j=g.haul,to=j?.to?.clone()||PARK.clone().add(V(0,flat2(g.pos,PARK)>.25?4:0,0)),v=glide(g,to,dt,38);turn(g,v.length()>.6&&!j?.low&&flat2(to,g.pos)>.3?Math.atan2(v.x,v.z):0,dt);g.g.position.copy(g.pos);sail(g,dt,g.t=(g.t||0)+dt)}}
 /* after the drones have moved, so a crate never trails behind the one that holds it */

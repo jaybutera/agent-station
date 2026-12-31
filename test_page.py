@@ -58,6 +58,15 @@ with sync_playwright() as p:
         got = g.evaluate('seen')
         assert not g.evaluate('hauls.length') and got[-1][3] == 1 and got[-1][4] < .1, ('the crate reaches its place', got[-1:])
         assert all(e[:3] == [1, 1, 1] for e in got), 'and never changes size'
+    # a pretend push, run fast and in this page only: the ship at the dock leaves, the dock is empty for a while, a crate waits, and one other ship lands
+    if g.evaluate("kind=='research'&&!!part.ship&&!sig.away"):
+        got = g.evaluate('''()=>{const old=part.ship,at0=old.position.clone(),c=st.facts.code,n=sig.load,log=[];hauls.filter(h=>h.key=='cargo').forEach(done);
+          st.facts.code={...c,last:c.last+1};refresh();const same=flights.some(f=>f.g==old)&&!part.ship&&old.position.distanceTo(at0)<.01;
+          const h={key:'cargo',s:'test',by:null,d:null,step:0,up:0,t:0};pend.set('cargo',1);hauls.push(h);let most=0,empty=0,held=true,t=0;
+          for(;t<60&&!(part.ship&&!hauls.includes(h));t+=1/30){haul(1/30);carry();ships(1/30);const f=flights.filter(f=>f.g.visible&&f.g.position.distanceTo(CARGODOCK)<500&&f.big);most=Math.max(most,f.length+!!part.ship);
+            if(!f.length&&!part.ship)empty+=1/30;if(!part.ship&&!hauls.includes(h))held=false}
+          const r={same,most,empty,held,back:!!part.ship&&part.ship!=old&&part.ship.position.distanceTo(CARGODOCK)<.01,load:sig.load==n,left:flights.filter(f=>f.gone).length,away:sig.away,t};st.facts.code=c;sig.push=c.last;refresh();return r}''')
+        assert got['same'] and got['most'] == 1 and got['empty'] > 5 and got['held'] and got['back'] and got['load'] and not got['left'] and not got['away'], got
     # the dock crew, run fast and in this page only: gaps are filled, ships are carried level, everyone goes home, and a worktree closed in mid-air does no harm
     if g.evaluate('!!part.crew&&sig.list.length>5'):
         got = g.evaluate('''()=>{const c=part.crew,run=(until,s)=>{for(let i=0;i<s*30&&!until();i++){runCrew(1/30);const j=c.job;if(j&&!j.dead&&(j.g.rotation.y||j.g.scale.x!=1))odd.push(j.path);

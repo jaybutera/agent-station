@@ -118,6 +118,8 @@ never be seen. Measure the frame rate before and after a change here; the planet
   Loose red pieces in front and a red beacon are uncommitted files. A lit window means something uses the worktree. Length is disk size.
 - Labels lead with a title of a few words on what the work is about. Haiku writes them twelve at a time (`name_trees`, kept in
   `trees-titles.json`), again only when the branch changes or its commit count doubles. The branch name shows until then.
+- On a push the cargo ship at the dock itself flies out (`freight` in `live.js`), never a copy of it. The dock is empty for a while, then the next ship
+  brings what is still not pushed. A drone with a crate for it waits above the hatch until it has landed.
 - A real new commit makes its agent fetch a crate and load it: on the worktree's ship, or on the cargo ship for a main folder.
   `trees.pulse` finds commits from the size of each worktree's `logs/HEAD`, one stat each per poll. `made_by` names the agent; with no
   match after six seconds the tug parked at the workshop carries it. The slow scan (disk size, what uses a folder) still runs at most every ten minutes.
