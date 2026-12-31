@@ -63,7 +63,7 @@ function build(){
   tag('',()=>{const v=st.facts.videos;return v?{p:V(0,6.5,26),h:`Finished cuts <b>${v.cuts.length}</b>`}:null})}
  if(kind=='market')plat(k,0,28,46,14,h,'#3b444c');
  world.add(k.out());tag('sec',()=>view.d>70?{p:V(0,20,0),h:`<b style="color:${color}">${esc(here)}</b>`}:null);
- TANK.forEach(([x,z],i)=>tag('',()=>{const l=view.d<150&&st.facts.usage?.limits[i];return l?{p:V(x,15.4,z),h:`Claude ${l.model?esc(l.model)+' ':''}${l.span>9e4?'this week':'this session'} <b>${pc(l)}</b> used`}:null}));refresh()}
+ tag('',()=>{const l=view.d<150&&st.facts.usage?.limits;return l?.length?{p:V(tankX(Math.min(l.length,4)/2-.5),10.9,TZ),h:'Claude used: '+l.slice(0,4).map(x=>`${x.model?esc(x.model):x.span>9e4?'week':'session'} <b>${pc(x)}</b>`).join(', ')}:null});refresh()}
 
 /* one parked ship per open worktree. A box on it is a commit that is not in master: orange is only on this Mac, the station's colour is on GitHub too.
    Loose red pieces in front and a red beacon are files not committed. Longer means more disk. A lit window means something uses it.
@@ -99,10 +99,20 @@ function fuel(){const u=st.facts.usage,b=$('fu'),l=u?.limits||[];b.hidden=!l.len
  const x=u.extra,money=n=>n.toLocaleString(undefined,{style:'currency',currency:x.cur||'USD'});
  $('fb').innerHTML=l.map(x=>{const g=gone(x),end=g>.1&&x.pct/g;return`<div class="${level(x)}"><h3><span>${x.model?`${esc(x.model)}, this week`:x.span>9e4?'This week, all models':'This 5 hour session'}</span><span>${pc(x)} used</span></h3>${bar(x)}<p>${x.end?`Resets in ${until(x.end)}, ${new Date(x.end*1000).toLocaleString(undefined,{weekday:'long',hour:'numeric',minute:'2-digit'})}. ${Math.round(g*100)}% of the time has passed.`:''}${end?end>=100?' <b>At this rate it runs out before the reset.</b>':` At this rate it ends at about ${Math.round(end)}%.`:''}</p></div>`}).join('')
   +(x?`<div><h3><span>Extra usage</span><span>${x.on?'On':'Off'}</span></h3><p>${x.on?'':x.why=='out_of_credits'?'Out of credits, so work stops at a limit. ':'Work stops at a limit. '}${money(x.used)} spent${x.max?` of ${money(x.max)} a month`:''}.</p></div>`:'')+`<p>${old?'This is old: the last check that worked was ':'Checked '}${ago(u.at)=='now'?'just now':ago(u.at)+' ago'}.</p>`}
-const TANK=[[-9.4,-5.6],[9.4,-5.6],[-9.4,-9.4],[9.4,-9.4]],FUEL={'':glow('#8fd8f5',.95),warn:glow('#ff8a1c',1.4),bad:glow('#ff3a48',1.5)};
-function tanks(){const l=(st.facts.usage?.limits||[]).slice(0,4),n=l.map(x=>Math.max(0,Math.ceil((100-x.pct)/5))),s=l.map((x,i)=>x.name+n[i]+level(x)).join();if(sig.tank==s)return;sig.tank=s;if(part.tank)wipe(part.tank);const k=new Kit;
- l.forEach((x,i)=>{const[X,Z]=TANK[i],m=FUEL[level(x)];k.box(G.dark,3.2,.9,3.2,X,0,Z).box(G.hull,2.6,.7,2.6,X,.7,Z).box(G.dark,Math.abs(X)-4,.5,.6,X/2+Math.sign(X)*2,-.3,Z).cyl(G.dark,1.05,.5,X,1.25,Z,.95,14).cyl(G.hull,1.05,.6,X,12,Z,.7,14).cyl(G.dark,.07,1.8,X+.2,13.1,Z,.03,6).box(NAV,.1,.1,.1,X+.2,14,Z);
-  for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])k.box(G.dark,.16,10.4,.16,X+a*.78,6.6,Z+b*.78);for(let q=0;q<20;q++){k.cyl(q<n[i]?m:G.black,.68,.36,X,1.76+q*.51,Z,.68,14);if(q%5==4&&q<19)k.cyl(G.hull,.98,.12,X,2.015+q*.51,Z,.98,14)}});part.tank=k.out();world.add(part.tank)}
+/* a tank farm on the spine behind the core: one steel pressure tank for each limit, side by side. The sight glass on its front shows what is left */
+const TZ=-10,tankX=i=>5.6+i*3.3,FUEL={'':glow('#8fd8f5',.8),warn:glow('#ff8a1c',1.2),bad:glow('#ff3a48',1.3)};
+function tanks(){const l=(st.facts.usage?.limits||[]).slice(0,4),n=l.map(x=>Math.max(0,Math.ceil((100-x.pct)/5))),s=l.map((x,i)=>x.name+n[i]+level(x)).join();if(sig.tank==s)return;sig.tank=s;if(part.tank)wipe(part.tank);part.tank=null;if(!l.length)return;
+ const k=new Kit,w=l.length*3.3+1.1,cx=tankX(0)-2.2+w/2,end=cx+w/2;dice=seeded('tanks');
+ k.box(G.dark,w,.8,5.4,cx,0,TZ).box(floor('#3b444c'),w-.6,.2,4.8,cx,.45,TZ).box(G.dark,w*.6,1.1,3,cx,-.9,TZ);for(let i=0;i<l.length*2;i++)k.box(G.hull,1,.85,.4,cx-w/2+1+i*(w-2)/(l.length*2-1),-.02,TZ+2.75);
+ /* one manifold along the front feeds the core, and a gantry joins the tops */
+ k.cyl(G.dark,.2,w-.8,cx-.2,.95,TZ+1.95,.2,10,0,Math.PI/2).cyl(G.dark,.2,3.6,3.7,.95,TZ+3.6,.2,10,Math.PI/2).box(G.hull,.6,.6,.6,3.7,.95,TZ+1.95).box(G.hull,.9,.9,.5,3.7,.95,TZ+4.4);
+ k.box(G.dark,w-1.6,.1,.7,cx,8.35,TZ-1.1);for(const y of[8.75,9.1])k.box(G.dark,w-1.6,.04,.04,cx,y,TZ-1.42);for(let i=0;i<=l.length*2;i++)k.box(G.dark,.05,.8,.05,cx-w/2+.8+i*(w-1.6)/(l.length*2),8.75,TZ-1.42);
+ for(const q of[-.22,.22])k.box(G.dark,.05,8.6,.05,end-.5+q,4.6,TZ-1.1);for(let i=0;i<16;i++)k.box(G.dark,.44,.04,.04,end-.5,.9+i*.5,TZ-1.1);
+ l.forEach((x,i)=>{const X=tankX(i),m=FUEL[level(x)],F0=TZ+1.3;for(const a of[-1,1])for(const b of[-1,1])k.box(G.dark,.26,1.5,.26,X+a*.85,1.1,TZ+b*.85);
+  k.cyl(G.hull,1.25,5.4,X,4.5,TZ,1.25,28).add(G.hull,new T.SphereGeometry(1.25,28,10,0,6.2832,0,1.5708).scale(1,.62,1),X,7.2,TZ).add(G.hull,new T.SphereGeometry(1.25,28,10,0,6.2832,1.5708,1.5708).scale(1,.62,1),X,1.8,TZ);
+  for(const y of[1.95,3.7,5.4,7.1])k.cyl(G.dark,1.3,.16,X,y,TZ,1.3,28);k.cyl(G.dark,.34,.5,X,8.1,TZ,.26,12).cyl(G.dark,.13,.9,X,1.05,TZ+1.1,.13,8).box(G.hull,.4,.3,.4,X,1.1,TZ+1.5).cyl(G.dark,.09,5.6,X-.95,4.5,TZ+.98,.09,8);
+  k.box(G.dark,.5,5,.16,X,4.5,F0-.04).box(G.black,.24,4.7,.06,X,4.5,F0+.03);for(let q=0;q<n[i];q++)k.box(m,.16,.2,.04,X,2.28+q*.234,F0+.06);for(let q=0;q<5;q++)k.box(G.hull,.14,.03,.05,X+.33,2.2+q*1.17,F0+.02)});
+ k.cyl(G.dark,.05,2.2,end-.9,9.4,TZ-1.2,.02,6).box(NAV,.09,.09,.09,end-.9,10.5,TZ-1.2);dice=R;part.tank=k.out();world.add(part.tank)}
 /* counts that change while you watch */
 function refresh(){const w=st.work[here],F=st.facts;tanks();(part.hours||[]).forEach((b,i)=>{const m=w?.hours[i]||0;b.material=hourMat[m?m<8?1:m<30?2:3:0]});
  if(kind=='research'&&F.backtests){const b=F.backtests;part.towers.forEach((t,i)=>{t.l.visible=i<b.running.length;t.o.visible=!t.l.visible});

@@ -76,7 +76,7 @@ with sync_playwright() as p:
         raise AssertionError('every finished agent is plugged in: %s, %s' % (n, g.evaluate('sig.volt')))
     wrong = g.evaluate('''[...drones.values()].filter(d=>d.lamp.material!=STATUS[d.busy?'busy':d.hold?'hold':d.key]).map(d=>d.name)''')
     assert not wrong, ('every agent shows its status colour', wrong)
-    if g.evaluate('st.facts.usage?.limits.length'):              # how much of the Claude plan is used: always on screen, details on a click, one fuel column each
+    if g.evaluate('st.facts.usage?.limits.length'):              # how much of the Claude plan is used: always on screen, details on a click, one tank each
         assert g.is_visible('#fu') and g.inner_text('#fu').count('%') >= 1, 'the usage meter is at the top'
         g.click('#fu')
         shot('usage')

@@ -40,7 +40,7 @@ Run all tests before committing. When a change is visual, take screenshots and l
 
 ## Claude usage
 
-The meter at the top, its panel and the fuel columns beside the core show the limits of the user's Claude plan. The numbers are in
+The meter at the top, its panel and the tank farm behind the core show the limits of the user's Claude plan. The numbers are in
 `cachedUsageUtilization` in `~/.claude.json`, which Claude Code only refreshes when asked, so `usage` in `server.py` runs `claude -p /usage` when they
 are five minutes old and a page is open. That uses no model and costs nothing. It is not documented and may change with an update: the last
 reading then fades and shows its age. Never read the login token to ask the API directly.
@@ -64,7 +64,8 @@ shows one tick for each, up to 24.
 ## Look
 
 EVE Online, not a cartoon: dark plated metal (`G` in `engine.js`, panels at real scale), uneven silhouettes with masts and fins, and
-light only as thin lines, small windows and navigation lights. No icons, signs, neon rims or bright toy colours.
+light only as thin lines, small windows and navigation lights. Large glowing shapes and
+mirrored pairs of props look like toys: a gauge is a slit in a real machine, and machines stand together where they would be built. No icons, signs, neon rims or bright toy colours.
 
 Colour carries meaning, so it must read from the overview. Agents have pale hulls and a status plate in the list's colours (green
 working, blue waiting for a task, orange asking you, red stopped, grey finished). Each dock has its own deck tone. A worktree's berth
