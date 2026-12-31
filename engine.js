@@ -32,30 +32,42 @@ const NZ=`precision highp sampler3D;uniform sampler3D N;
 vec4 nz(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return texture(N,(i+f+.5)/32.);}
 vec2 fb(vec3 q){float a=.5;vec2 s=vec2(0.);for(int i=0;i<7;i++){float v=a*nz(q).r;s.x+=v;if(i>2)s.y+=v;q=q*2.+3.1;a*=.5;}return s;}
 vec2 f5(vec3 q){float a=.5;vec2 s=vec2(0.);for(int i=0;i<5;i++){float v=a*nz(q).g;s.x+=v;if(i>1)s.y+=v;q=q*2.+3.1;a*=.5;}return s/.97;}`;
-const planet=new T.Mesh(new T.SphereGeometry(1000,160,100),new T.ShaderMaterial({uniforms:pu,vertexShader:vs,fragmentShader:NZ+`
-varying vec3 n,w,p,lo;uniform vec3 L,A,B,C,D,H,Q;uniform float S,K,E;uniform vec4 t;float sm,eye;
+/* clouds, shared by the cloud layer and by the ground under it, which needs to know where their shadows fall */
+const CLOUD=`uniform vec4 t;uniform float K;float sm,eye;
 vec3 ry(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x+s*v.z,v.y,c*v.z-s*v.x);}
 /* a storm in some 30 degree slices winds the cloud around its eye. The shape is fixed: seen from orbit, weather stands almost still */
 vec3 adv(vec3 v){float id=floor(atan(v.z,v.x)/.5236);vec4 r=texture(N,vec3(id+.5,9.5,4.5)/32.);
  float lo=(id+.5)*.5236,la=(r.g-.5)*.4;vec3 c=vec3(cos(lo)*cos(la),sin(la),sin(lo)*cos(la));float d=1.-dot(v,c),g=step(.6,r.r)*exp(-d*(300.+r.b*500.));
  sm=g;eye=step(.6,r.r)*exp(-d*30000.);float a=g*2.4*sign(la),k=cos(a);return v*k+cross(c,v)*sin(a)+c*dot(c,v)*(1.-k);}
-/* cloud here, and cloud a little towards the sun, which is what shades this spot */
-vec3 clouds(vec3 v){v=adv(ry(v,t.z));vec3 x=v*vec3(7.,13.,7.)+30.;x+=.16*sin(x.yzx*1.3+t.x)+.09*sin(x.zxy*2.9-2.*t.x+1.7);vec2 c=fb(x);float e=(f5(x*10.).x-.5)*.14+sm*.16-eye*.5;
- return vec3(c.x+e,fb(x+lo*vec3(7.,13.,7.)*.006).x+e,c.y);}
+const vec3 CS=vec3(7.,13.,7.);vec3 cx(vec3 v){vec3 x=adv(v)*CS+30.;return x+.16*sin(x.yzx*1.3+t.x)+.09*sin(x.zxy*2.9-2.*t.x+1.7);}
+float puff(vec3 x){return (f5(x*10.).x-.5)*.14+sm*.16-eye*.5;}
+float cover(float d){return smoothstep(.5,.68,d)*K;}`;
+const planet=new T.Mesh(new T.SphereGeometry(1000,160,100),new T.ShaderMaterial({uniforms:pu,vertexShader:vs,fragmentShader:NZ+CLOUD+`
+varying vec3 n,w,p,lo;uniform vec3 L,A,B,C,H,Q;uniform float S,E;
 void main(){vec3 q=p*Q+S;float fine=E*(1.-smoothstep(.0006,.0025,length(fwidth(p))));
 vec2 a2=fb(q),b2=fb(q*2.+a2.x*mix(3.5,1.,E));float a=a2.x,b=b2.x,r=smoothstep(0.,.18,abs(f5(q*3.+b*mix(1.,.4,E)).x-.5)*2.),g=f5(q*26.+a).x*fine;
 vec3 c=mix(A,B,smoothstep(.5-.12/E,.5+.1/E,a));c=mix(c,C,smoothstep(.62-.07/E,.62+.07/E,b)*.6);c*=(.76+.28*r)*(.8+.4*g);
-vec3 cd=clouds(p);float cl=smoothstep(.5,.68,cd.x)*K,sh=smoothstep(.5,.68,cd.y)*K;
+/* the shadow of the cloud layer, which floats 7 above: look from this spot towards the sun and see how much cloud is in the way */
+vec3 x=cx(ry(normalize(p+lo*.007/max(dot(p,lo),.3)),-t.z));c*=1.-cover(fb(x).x+puff(x))*.6;
 /* relief: the slope of the height across the screen tilts the surface towards or away from the sun */
-float ht=mix(a2.y*.5+b2.y*.3+r*.1+g*.05,cd.z*.5,cl)*fine;vec3 X=dFdx(w),Y=dFdy(w),r1=cross(Y,n),r2=cross(n,X);float det=dot(X,r1);
+float ht=(a2.y*.5+b2.y*.3+r*.1+g*.05)*fine;vec3 X=dFdx(w),Y=dFdy(w),r1=cross(Y,n),r2=cross(n,X);float det=dot(X,r1);
 vec3 nb=normalize(abs(det)*n-sign(det)*(dFdx(ht)*r1+dFdy(ht)*r2)*26.);
-c*=1.-sh*.5*(1.-cl);c=mix(c,D,cl);
 float d=dot(n,L),k=smoothstep(-.08,.75,d)*clamp(1.+(dot(nb,L)-d)*1.6,.3,1.9);vec3 e=normalize(cameraPosition-w);float f=pow(1.-max(dot(n,e),0.),3.5);
 /* the last light before night is the colour of the haze */
 float dusk=smoothstep(-.1,.08,d)*(1.-smoothstep(.08,.4,d));c*=mix(vec3(1.),H*1.5+.15,dusk*.75);
 gl_FragColor=vec4(c*k*.2+H*f*smoothstep(-.25,.5,d)*.5,1.);}`}));
 const SPIN=V(-.5,.15,-.85).normalize();planet.quaternion.setFromUnitVectors(V(0,1,0),SPIN);planet.position.set(90,-1160,-330); sc.add(planet);
-let planetAge=0;function turnPlanet(dt){planetAge+=dt;planet.rotateY(dt*.0014);pu.t.value.set(planetAge*.006%6.2832,0,planetAge*.0005%6.2832,0)}
+/* the clouds are a layer of their own above the ground, so they slide over the terrain as the view moves. The side of a cloud that faces the sun is bright, the far side is in its own shade */
+const cloudDeck=new T.Mesh(new T.SphereGeometry(1007,160,100),new T.ShaderMaterial({uniforms:pu,vertexShader:vs,transparent:true,depthWrite:false,fragmentShader:NZ+CLOUD+`
+varying vec3 n,w,p,lo;uniform vec3 L,D,H;
+void main(){vec3 x=cx(p);vec2 c=fb(x);float u=puff(x),m=c.x+u,al=cover(m);if(al<.004)discard;
+float sun=fb(x+lo*CS*.005).x+u,fine=1.-smoothstep(.0006,.0025,length(fwidth(p))),ht=c.y*.5*fine;vec3 X=dFdx(w),Y=dFdy(w),r1=cross(Y,n),r2=cross(n,X);float det=dot(X,r1);
+vec3 nb=normalize(abs(det)*n-sign(det)*(dFdx(ht)*r1+dFdy(ht)*r2)*26.);
+float d=dot(n,L),k=smoothstep(-.08,.75,d)*clamp(1.+(dot(nb,L)-d)*1.3,.45,1.6)*clamp(1.+(m-sun)*6.,.5,1.3);vec3 e=normalize(cameraPosition-w);float f=pow(1.-max(dot(n,e),0.),3.5);
+vec3 col=D*(.82+.3*smoothstep(.58,.8,m));float dusk=smoothstep(-.1,.08,d)*(1.-smoothstep(.08,.4,d));col*=mix(vec3(1.),H*1.5+.15,dusk*.75);
+gl_FragColor=vec4(col*k*.2+H*f*smoothstep(-.25,.5,d)*.5,al);}`}));
+cloudDeck.position.copy(planet.position);sc.add(cloudDeck);
+let planetAge=0;function turnPlanet(dt){planetAge+=dt;planet.rotateY(dt*.0014);pu.t.value.set(planetAge*.006%6.2832,0,planetAge*.0006%6.2832,0);cloudDeck.quaternion.copy(planet.quaternion);cloudDeck.rotateY(pu.t.value.z)}turnPlanet(0);
 const air=new T.Mesh(new T.SphereGeometry(1026,120,80),new T.ShaderMaterial({uniforms:pu,vertexShader:vs,side:T.BackSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  fragmentShader:'varying vec3 n,w,p;uniform vec3 L,H;void main(){float f=max(dot(normalize(w-cameraPosition),n),0.);gl_FragColor=vec4(H*pow(f*3.2,2.2)*.55*smoothstep(-.3,.5,dot(n,L)),1.);}'}));
 air.position.copy(planet.position); sc.add(air);

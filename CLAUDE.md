@@ -105,7 +105,8 @@ is painted orange if work exists only on this Mac, the station's colour if it is
 ## Planet and sky
 
 All in one block of `engine.js`, with no image files. Noise comes from a 32-cell 3D texture made at load (`NOISE`), one lookup per layer of detail.
-The station hangs over the planet's equator (`SPIN`), so the ground streams past below. Clouds drift a little faster than the ground and are wound around storms (`adv`); their shapes change only slowly, because the user found
+The station hangs over the planet's equator (`SPIN`), so the ground streams past below. Clouds are a layer of their own 7 above the ground (`cloudDeck`), lit on the side that faces the sun, with their shadow on the terrain: drawn on the
+surface they looked painted. They drift a little faster than the ground and are wound around storms (`adv`); their shapes change only slowly, because the user found
 cloud patterns that visibly blend into each other unreal. `turnPlanet` moves all of it and stands still with reduced motion. Relief is lit from the slope of the
 small features only, because large ones read from the texture come in steps. The sky is a dim band of gas in the station's haze colour, with stars
 crowding towards it. There is no sun disc, lightning or night side: the camera never looks up to the sun or down past the day side, so they would
