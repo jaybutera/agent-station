@@ -130,6 +130,8 @@ never be seen. Measure the frame rate before and after a change here; the planet
   to face its way before it pushes. The rotor drone goes any way and tips the way it speeds up; winged ships bank into a turn (`sail`).
 - Each engine has a thin blue-white flame as long as the thrust at that moment (`jets`, `throttle`): none when parked, a short one while
   working. The rotor drone's four fans blow down. One mesh per ship, so a new hull needs its nozzles in `NOZ`, all at the same depth.
+- A ship that has stopped floats around its place (`drift`), further out at an object than on a deck. Only what is drawn moves: `d.pos` is the place it holds.
+  Ships that are plugged in or handling a crate, and all ships with reduced motion, keep still.
 - A ship is level again before it plugs in or sets a crate down (`upright`). The system's reduced motion setting keeps ships level.
 
 ## Dock crew
@@ -143,7 +145,7 @@ ship whose panel is open, that an agent is working on, or that is waiting for a 
 
 A working drone flies to the object its latest tool call names (`aim_at` in `server.py`, `place` and `visit` in `live.js`):
 a worktree, another agent, the backtest towers or results, the cargo ship, or a finished video. The blue cone is reading,
-the orange spark is writing, the thin white line is running something. It is plain text matching on data already loaded:
+the orange spark is writing, the thin white line with pulses going down it is running something, also while the agent only waits for it. It is plain text matching on data already loaded:
 keep it that way, with no extra file reads and no model calls. If nothing is named, the drone goes to its work deck.
 
 ## Design rules from the user

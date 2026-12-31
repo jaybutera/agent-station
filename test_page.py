@@ -67,6 +67,15 @@ with sync_playwright() as p:
             if(!f.length&&!part.ship)empty+=1/30;if(!part.ship&&!hauls.includes(h))held=false}
           const r={same,most,empty,held,back:!!part.ship&&part.ship!=old&&part.ship.position.distanceTo(CARGODOCK)<.01,load:sig.load==n,left:flights.filter(f=>f.gone).length,away:sig.away,t};st.facts.code=c;sig.push=c.last;refresh();return r}''')
         assert got['same'] and got['most'] == 1 and got['empty'] > 5 and got['held'] and got['back'] and got['load'] and not got['left'] and not got['away'], got
+    # an agent that waits for its command: the beam keeps moving and the ship floats, but never far, and one on its charger keeps still
+    if g.evaluate("kind=='research'&&!!part.ship&&drones.size>0"):
+        got = g.evaluate('''()=>{const d=[...drones.values()].find(d=>!d.haul),was={want:d.want,at:d.at,there:d.there,busy:d.busy,key:d.key,n:d.n};let t=performance.now()/1000;
+          const step=n=>{for(let i=0;i<n;i++)flyDrones(1/30,t+=1/30)},span=l=>{const b=new THREE.Box3().setFromPoints(l);return b.getSize(V(0,0,0)).length()};
+          Object.assign(d,{busy:false,key:'run',want:{kind:'cargo',how:'run',name:'test'}});step(600);const ship=[],ray=[],tip=[];let far=0,jump=0;
+          for(let i=0;i<300;i++){step(1);const p=d.g.position.clone();if(ship.length)jump=Math.max(jump,p.distanceTo(ship[ship.length-1]));far=Math.max(far,p.distanceTo(d.pos));ship.push(p);ray.push(d.ray.position.clone());tip.push(d.tip.position.clone())}
+          const r={beam:d.ray.visible&&d.tip.visible,ship:span(ship),ray:span(ray),tip:span(tip),far,jump};
+          Object.assign(d,was);step(600);r.docked=[...drones.values()].filter(d=>d.key=='done'&&!d.at&&!d.haul).every(d=>d.g.position.distanceTo(d.pos)<.001&&upright(d));return r}''')
+        assert got['beam'] and got['ship'] > .3 and got['ray'] > .2 and got['tip'] > 1 and got['far'] < 1.2 and got['jump'] < .1 and got['docked'], got
     # the dock crew, run fast and in this page only: gaps are filled, ships are carried level, everyone goes home, and a worktree closed in mid-air does no harm
     if g.evaluate('!!part.crew&&sig.list.length>5'):
         got = g.evaluate('''()=>{const c=part.crew,run=(until,s)=>{for(let i=0;i<s*30&&!until();i++){runCrew(1/30);const j=c.job;if(j&&!j.dead&&(j.g.rotation.y||j.g.scale.x!=1))odd.push(j.path);

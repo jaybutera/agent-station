@@ -285,19 +285,25 @@ function turn(d,r,dt){let e=r-d.g.rotation.y;e=Math.atan2(Math.sin(e),Math.cos(e
 function sail(d,dt,t,idle){const g=d.g,s=d.vel,a=d.acc,sp=s.length(),h=g.rotation.y,sx=Math.sin(h),cz=Math.cos(h),still=calm||d.haul?.low||sp<.3;let px=0,pz=0,u;
  if(d.jet.down){const af=a.x*sx+a.z*cz,as=a.x*cz-a.z*sx;if(!still){px=clip(af*.025,.3);pz=clip(-as*.025,.3)}u=a.length()/45+sp/50}
  else{if(!still){pz=clip(-d.spin*.4*Math.min(1,sp/8),.5);px=clip(-s.y/Math.max(sp,3)*.5,.25)}u=Math.max(0,a.x*sx+a.z*cz)/26+sp/45}
+ if(d.sway){px+=d.sway*.05*Math.sin(t*.61+d.seed);pz+=d.sway*.06*Math.sin(t*.49+d.seed*2)}
  g.rotation.x+=(px-g.rotation.x)*Math.min(1,dt*5);g.rotation.z+=(pz-g.rotation.z)*Math.min(1,dt*5);d.thr=(d.thr||0)+(Math.min(1,Math.max(u,idle?.12:0))-(d.thr||0))*Math.min(1,dt*8);throttle(d.jet,d.thr,t,d.seed)}
 const clip=(x,m)=>Math.max(-m,Math.min(m,x)),upright=d=>Math.abs(d.g.rotation.x)+Math.abs(d.g.rotation.z)<.03;
 function done(h){if(h.g)wipe(h.g);if(h.d?.haul==h)h.d.haul=null;hauls.splice(hauls.indexOf(h),1);const n=(pend.get(h.key)||1)-1;n>0?pend.set(h.key,n):pend.delete(h.key);refresh()}
-const same=(a,b)=>a&&b&&a.kind==b.kind&&a.id==b.id,RAY={read:fire('#58c8ff',.34),write:fire('#ff8a3c',.75),run:fire('#dfe8ff',.4)};
+const same=(a,b)=>a&&b&&a.kind==b.kind&&a.id==b.id,RAY={read:fire('#58c8ff',.34),write:fire('#ff8a3c',.75),run:fire('#dfe8ff',.4)},PULSE=fire('#dfe8ff',.95);
 /* stay long enough to be seen: agents often move on within a second */
 function visit(d,t){const w=place(d.want,d)&&d.want;if(w&&(!d.at||same(w,d.at)||d.there&&t-d.there>2.5)){if(!same(w,d.at))d.there=0;d.at=w}else if(!w&&d.at&&d.there&&t-d.there>5)d.at=null;
  const p=place(d.at,d);if(!p){d.at=null;d.there=0;return null}const a=d.seed*2.1;return{p,to:p.clone().add(V(Math.cos(a)*2.1,d.at.kind=='towers'||d.at.kind=='cargo'?5:3.1,Math.sin(a)*2.1))}}
 function work(d,v,t){const on=v&&d.there;if(!on){if(d.ray)d.ray.visible=d.tip.visible=false;return}
  if(!d.ray){d.ray=new T.Mesh(new T.CylinderGeometry(.5,.5,1,10,1,true),RAY.read);d.tip=new T.Mesh(new T.SphereGeometry(1,12,8),RAY.write);world.add(d.ray,d.tip)}
- const h=d.at.how,k=calm?0:t+d.seed,e=v.p.clone().add(h=='read'?V(Math.sin(k*1.7)*1.1,0,Math.cos(k*1.3)*1.1):h=='write'?V(Math.sin(k*9)*.5,0,Math.cos(k*7)*.5):V(0,0,0)),a=d.g.position,l=a.distanceTo(e),r=h=='read'?.55:h=='write'?.2+(calm?0:R()*.14):.1;
- d.ray.visible=true;d.ray.material=RAY[h];d.ray.position.copy(a).lerp(e,.5);d.ray.quaternion.setFromUnitVectors(V(0,1,0),e.sub(a).normalize());d.ray.scale.set(r,l,r);d.tip.visible=h=='write';if(h=='write'){d.tip.position.copy(v.p).add(V(Math.sin(k*9)*.5,0,Math.cos(k*7)*.5));d.tip.scale.setScalar(.45+(calm?0:R()*.35))}}
+ const h=d.at.how,k=calm?0:t+d.seed,e=v.p.clone().add(h=='read'?V(Math.sin(k*1.7)*1.1,0,Math.cos(k*1.3)*1.1):h=='write'?V(Math.sin(k*9)*.5,0,Math.cos(k*7)*.5):V(Math.sin(k*.8)*.7,0,Math.cos(k*.55)*.7)),a=d.g.position,l=a.distanceTo(e),r=h=='read'?.55:h=='write'?.2+(calm?0:R()*.14):.1;
+ d.ray.visible=true;d.ray.material=RAY[h];d.ray.position.copy(a).lerp(e,.5);d.ray.quaternion.setFromUnitVectors(V(0,1,0),e.sub(a).normalize());d.ray.scale.set(r,l,r);d.tip.visible=h=='write'||h=='run'&&!calm;d.tip.material=h=='run'?PULSE:RAY.write;
+ /* a running command: short pulses go down the line for as long as it runs */if(h=='run'){const u=k*.7%1;d.tip.position.copy(a).addScaledVector(e,l*(.08+u*.84));d.tip.quaternion.copy(d.ray.quaternion);d.tip.scale.set(.1,.32*Math.sin(u*Math.PI)+.02,.1)}if(h=='write'){d.tip.position.copy(v.p).add(V(Math.sin(k*9)*.5,0,Math.cos(k*7)*.5));d.tip.scale.setScalar(.45+(calm?0:R()*.35))}}
+/* nothing in space hangs dead still: a ship that has stopped floats around its place, further out at an object than between its neighbours on a deck.
+   It settles before it plugs in or handles a crate. Only what is drawn moves, so d.pos stays the place it holds */
+function drift(d,dt,t,l,vis,job){const still=calm||job||d.key=='done'&&!d.at||l>2,k=Math.min(1,dt*1.5),s=d.seed;d.sway=(d.sway||0)+((still?0:1)-(d.sway||0))*(still?Math.min(1,dt*4):k);if(still&&d.sway<.01)d.sway=0;d.room=(d.room??.13)+((vis?.5:.13)-(d.room??.13))*k;
+ const w=d.sway*d.room;d.g.position.x+=w*(Math.sin(t*.53+s)+.5*Math.sin(t*.29+s*2.3));d.g.position.z+=w*(Math.cos(t*.47+s*1.6)+.5*Math.sin(t*.31+s*3.1));d.g.position.y+=d.sway*(.14*Math.sin(t*.9+s)+.08*Math.sin(t*.43+s*1.9))}
 function flyDrones(dt,t){for(const d of drones.values()){const job=d.haul,vis=visit(d,t),to=job?.to?job.to.clone():vis?vis.to:spot(d);if(vis&&!job&&!d.there&&d.pos.distanceTo(to)<1)d.there=t;if(d.snap){d.pos.copy(to);d.snap=false;d.vel?.set(0,0,0)}const v=glide(d,to,dt,job?38:vis?34:16),l=v.length();
- d.g.position.copy(d.pos);if(!calm&&d.busy&&!job)d.g.position.y+=Math.sin(t*1.8+d.seed)*.12;work(d,job?null:vis,t);const r=job?.low?0:l>.6&&Math.hypot(v.x,v.z)>.2?Math.atan2(v.x,v.z):vis?Math.atan2(vis.p.x-d.pos.x,vis.p.z-d.pos.z):d.key=='write'?Math.PI:d.busy?Math.sin(t*.6+d.seed)*.6:0;turn(d,r,dt);sail(d,dt,t,d.busy&&d.key!='done')}}
+ d.g.position.copy(d.pos);drift(d,dt,t,l,vis,job);work(d,job?null:vis,t);const r=job?.low?0:l>.6&&Math.hypot(v.x,v.z)>.2?Math.atan2(v.x,v.z):vis?Math.atan2(vis.p.x-d.pos.x,vis.p.z-d.pos.z):(d.key=='write'?Math.PI:0)+(d.sway||0)*Math.sin(t*.4+d.seed)*(d.busy?.5:.22);turn(d,r,dt);sail(d,dt,t,d.busy&&d.key!='done')}}
 
 /* ---------- the dock crew: machines, not agents, and the one thing here that stands for nothing. When a closed worktree leaves a gap in the hangar they come out of
    their shed after a while and move ships up to fill it. Two lifters clamp on and carry the ship, grabbers bring its loose crates, the painter does the berth outline.
