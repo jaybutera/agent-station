@@ -29,6 +29,13 @@ const plat=(k,x,z,w,d,h,tone,edge)=>{k.box(M.dark,w,.9,d,x,0,z).box(floor(tone),
  const nx=Math.max(2,Math.round(w/6)),nz=Math.max(2,Math.round(d/6));for(const s of[-1,1]){for(let i=0;i<nx;i++){const X=x-w/2+(i+.5)*w/nx;k.box(M.hull,w/nx*.42,.95,.5,X,-.02,z+s*(d/2+.1)).box(h.g,.9,.05,.05,X+w/nx*.36,.25,z+s*(d/2+.02))}
   for(let i=0;i<nz;i++){const Z=z-d/2+(i+.5)*d/nz;k.box(M.hull,.5,.95,d/nz*.42,x+s*(w/2+.1),-.02,Z).box(h.g,.05,.05,.9,x+s*(w/2+.02),.25,Z+d/nz*.36)}}};
 const fire=(c,o)=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(2.2),transparent:true,opacity:o,blending:T.AdditiveBlending,depthWrite:false});
+/* ---------- engines: a thin blue-white flame at each nozzle, as long as the thrust at that moment. One mesh for all nozzles of a ship ---------- */
+const JET=fire('#4d8cff',.5),NOZ={fable:[[[.8,-.04,-1.22,.085],[-.8,-.04,-1.22,.085]],1.25],small:[[[.36,.01,-.55,.042],[-.36,.01,-.55,.042]],.62]};
+function jets(noz,len,down){const l=[];for(const[x,y,z,r]of noz)for(const[a,b]of[[1,1],[.5,.6]])l.push(new T.ConeGeometry(r*a,len*b,8,1,true).translate(0,len*b/2,0).rotateX(down?Math.PI:-Math.PI/2).translate(x,down?0:y,down?z:0));
+ const m=new T.Mesh(T.BufferGeometryUtils.mergeBufferGeometries(l),JET);m.position.set(0,down?noz[0][1]:0,down?0:noz[0][2]);m.down=down;m.visible=false;return m}
+/* the four lift fans of the rotor drone blow down */
+const fans=s=>jets([-1,1].flatMap(x=>[-1,1].map(z=>[x*.52*s,-.205*s,z*.42*s,.07*s])),.5*s,true),jetOf=(cls,lead)=>cls=='opus'?fans(lead?1.5:1):jets(...NOZ[cls]);
+function throttle(m,u,t,seed){m.visible=u>.02;const k=u*(calm?1:1+.1*Math.sin(t*38+seed)+.05*Math.sin(t*61+seed));m.down?m.scale.y=k:m.scale.z=k}
 const lampOff=std('#2b3236',.5,.2),hourMat=[lampOff,glow('#ffd9a0',.16),glow('#ffd9a0',.45),glow('#ffd9a0',.95)];
 const bowl=c=>{const m=std(c,.5,.15);m.side=T.DoubleSide;return m},DISH=bowl('#d6d1c6'),dim=(c=>k=>c[k]||(c[k]=std('#'+new T.Color(k).multiplyScalar(.5).getHexString(),.6,.15)))({}),lit=(c=>k=>c[k]||(c[k]=bowl(k)))({});
 let part={},sig={},color='#7fdcff',kind='plain';
@@ -51,7 +58,7 @@ function build(){
  tag('',()=>{const l=deals(),o=l.filter(c=>c.state=='offered').length,n=l.filter(c=>c.state=='open').length,way=sig.cl=='coming'||st.contracts?.asking?.[here]?.busy;
   return view.d<260||o||way||l.some(soon)?{p:V(CLIENT.x,CLIENT.y+6.6,CLIENT.z),h:`<button data-client="1">${way?'A client is on its way':sig.cl=='in'?`Client${n?`, <b>${n}</b> open ${n==1?'contract':'contracts'}`:''}${o?`<em>${num(o,'offer')}, ${until(Math.min(...l.filter(c=>c.state=='offered').map(c=>c.until)))} left</em>`:''}`:'Client pad, nobody docked'}</button>`}:null});
  deck('dock','read',19,0,'Reading');deck('shop','write',36,0,'Thinking and writing');deck('gate','run',53,0,'Running commands');
-  part.tug={g:droneGeo('#ffb347',true),pos:PARK.clone()};put(part.tug.g,PARK.x,PARK.y,PARK.z);
+  part.tug={g:droneGeo('#ffb347',true),pos:PARK.clone(),seed:4};put(part.tug.g,PARK.x,PARK.y,PARK.z);part.tug.g.rotation.order='YXZ';part.tug.g.add(part.tug.jet=fans(1.5));
  if(kind=='research'){plat(k,-6+0,28,34,14,h,'#505a62');truss(k,-6,20,6,false);plat(k,34,28,40,15,h,'#23282d');k.box(M.dark,8,.8,2,12.5,-.2,28);
   part.towers=[...Array(8)].map((_,i)=>{const x=-18.5+(i%4)*5,z=24.8+(i/4|0)*6,b=new Kit,l=new Kit,o=new Kit;b.cyl(M.dark,1.9,1.2,x,1.2,z);for(let j=0;j<4;j++){b.cyl(M.mid,1.55,.45,x,2.2+j*1.15,z);l.cyl(h.g,1.35,.7,x,2.75+j*1.15,z);o.cyl(lampOff,1.35,.7,x,2.75+j*1.15,z)}b.cyl(M.hull,1.85,1.1,x,7.2,z,1.2);world.add(b.out());const r={l:l.out(),o:o.out()};world.add(r.l,r.o);return r});
   tag('',()=>{const b=st.facts.backtests;return b?{p:V(-11,9.4,28),h:`Backtest towers <b>${b.running.length}</b> of ${b.slots} running${b.queued?`<em>${b.queued} queued</em>`:!b.running.length&&view.d<190?', last run '+ago(b.last)+' ago':''}`}:null});
@@ -170,15 +177,17 @@ function client(){const all=deals(),l=aboard(),was=sig.dealt,offers=all.some(c=>
  if(sig.cl=='in'){part.client=clientGeo(l,offers);put(part.client,CLIENT.x,CLIENT.y,CLIENT.z)}}
 /* flights: a shuttle brings each finished backtest, a cargo ship leaves on each push */
 function fly(o){let g;if(o.geo)g=o.geo;else if(o.big)g=freighter(o.n);else if(o.ship){const k=new Kit;shipAt(k,{...o.ship,edits:0},V(0,0,0));g=k.out()}else g=shipGeo(color);world.add(g);g.visible=false;
- flights.push({g,t:-(o.delay||0),leave:!!o.leave,stay:o.stay,big:o.big||!!o.geo,wait:o.wait||.5,pad:o.pad,dir:V(o.ship?.1:o.big||o.geo?.12:.35,.2,o.leave&&(o.big||o.ship||o.geo)?1:-1).normalize()})}
+ const b=o.ship?-shipL(o.ship)/2-.53:0,jet=o.geo?jets([[.95,.35,-7.81,.36],[-.95,.35,-7.81,.36]],4.5):o.big?jets([[1.4,0,-12.02,.5],[-1.4,0,-12.02,.5]],6):o.ship?jets([[1.16,.02,b,.14],[-1.16,.02,b,.14],[.42,-.06,b,.18],[-.42,-.06,b,.18]],2.4):jets([[.9,0,-4.86,.3],[-.9,0,-4.86,.3]],3.2);g.add(jet);
+ flights.push({g,jet,was:0,thr:0,t:-(o.delay||0),leave:!!o.leave,stay:o.stay,big:o.big||!!o.geo,wait:o.wait||.5,pad:o.pad,dir:V(o.ship?.1:o.big||o.geo?.12:.35,.2,o.leave&&(o.big||o.ship||o.geo)?1:-1).normalize()})}
 function ships(dt){for(const f of[...flights]){f.t+=dt;if(f.t<0)continue;f.g.visible=true;const land=f.leave?1:Math.min(f.t/5,1),u=Math.max(f.t-(f.leave?f.wait:5+f.wait),0),d=land<1?1500*Math.pow(1-land,5):u*u*u*(f.big?1.1:2.6),tilt=Math.min(1,d/14);
+ /* engines light before it moves off, and throttle down as it comes in */f.thr+=(Math.min(1,Math.abs(d-f.was)/Math.max(dt,1e-3)/(f.big?22:40)+(f.leave?Math.min(.22,f.t/f.wait*.22):0))-f.thr)*Math.min(1,dt*6);f.was=d;throttle(f.jet,f.thr,f.t,0);
  f.g.position.copy(f.pad).addScaledVector(f.dir,d);f.g.position.y+=Math.min(d*.7,9);const way=V(f.dir.x*(f.leave||f.stay?tilt:1),f.dir.y*tilt,f.dir.z).multiplyScalar(land<1||f.stay?-1:1);f.g.lookAt(f.g.position.clone().add(way));
  if(u>9||f.stay&&land==1){wipe(f.g);flights.splice(flights.indexOf(f),1);f.stay?.()}}}
 
 const STATUS={busy:glow('#5dff96',1.25),hold:glow('#3aa8ff',1.5),ask:glow('#ff8a1c',1.5),cut:glow('#ff3a48',1.5),done:glow('#cfe0ea',1)};
 /* ---------- drones: big ones are agents, small ones are subagents. The hull is the model ---------- */
 function hullOf(d,cls,lead){const old=d.g;d.cls=cls;d.g=agentGeo(cls,color,lead);if(!lead)d.g.scale.setScalar(CLASS[cls].sub);d.low=CLASS[cls].low*d.g.scale.y;d.lamp=new T.Mesh(statusGeo(cls,lead),STATUS.done);d.beam=new T.Mesh(new T.CylinderGeometry(.05,.05,3,6),STATUS.done);d.beam.position.y=2.6;
- d.g.add(d.lamp,hit(3,3,3,{drone:d}),d.beam);if(old){d.g.position.copy(old.position);d.g.rotation.copy(old.rotation);wipe(old)}world.add(d.g)}
+ d.jet=jetOf(cls,lead);d.g.rotation.order='YXZ';d.g.add(d.lamp,hit(3,3,3,{drone:d}),d.beam,d.jet);if(old){d.g.position.copy(old.position);d.g.rotation.copy(old.rotation);wipe(old)}world.add(d.g)}
 function sync(){if(!st.projects.length)return;
  if(!here||!st.projects.some(p=>p.name==here)){const w=mem('here');here=st.projects.some(p=>p.name==w)?w:st.projects[0].name;build()}
  if(sel&&!agent()){const o=st.agents.find(a=>a.pane&&a.pane==sel.pane);if(o){sel=null;drafts[o.id]=$('msg').value;$('msg').value='';return choose(o.id)}}
@@ -218,7 +227,7 @@ function charger(k,x){const z=-10,b=(m,w,h,d,X,y,Z,...o)=>k.box(m,w,h,d,x+X,y,Z,
  for(let i=0;i<5;i++)b(G.black,.2,.03,12.1,-3.6+i*2.4,.615,-.35);b(G.black,10,.03,.2,1.2,.615,-6.2);
  const l=new T.PointLight(ARC,1.1,24,2);l.position.set(x,6,z+2.4);world.add(l)}
 function charge(dt,t){const m=decks.find(m=>m.key=='done');if(!m)return;if(!calm)PLUG.color.copy(FAINT.color).multiplyScalar(3.2+Math.sin(t*1.7)*.6);
- const on=new Set,reach=new Map;let top=24;for(const d of drones.values())if(d.key=='done'){top=Math.max(top,d.n);if(!d.at&&!d.haul&&d.pos.distanceTo(spot(d))<.08&&Math.abs(Math.sin(d.g.rotation.y))<.08){on.add(d.n);reach.set(d.n,d.cls=='small'?.54:0)}}
+ const on=new Set,reach=new Map;let top=24;for(const d of drones.values())if(d.key=='done'){top=Math.max(top,d.n);if(!d.at&&!d.haul&&d.pos.distanceTo(spot(d))<.08&&Math.abs(Math.sin(d.g.rotation.y))<.08&&upright(d)){on.add(d.n);reach.set(d.n,d.cls=='small'?.54:0)}}
  part.full=on.size>10;const slots=((top/25|0)+1)*25,arms=part.arms||(part.arms=[]);
  while(arms.length<slots){const p=pad(arms.length),a=new Kit().box(G.dark,.98,.1,.1,-.47,.04,0).box(G.dark,.4,.17,.17,-.3,.02,0).box(G.black,.5,.05,.05,-.55,-.05,.07).box(G.dark,.16,.22,.26,-.88,-.03,0).out();put(a,m.pos.x+p.x+1.2,1.52+p.y,p.z-.45);a.rotation.z=-1.5;arms.push(a)}
  while(arms.length>slots)wipe(arms.pop());
@@ -252,12 +261,23 @@ function haul(dt){const used=new Set;let hatch=false;for(const h of[...hauls]){
   else if(h.d!=part.tug&&drones.get(h.d.id)!=h.d){done(h);continue}
   const d=h.d;if(used.has(d))continue;used.add(d);d.haul=h;h.t+=dt;const at=h.step?dest(h):HATCH;if(!at||h.t>45){done(h);continue}
   h.low=flat2(d.pos,at)<.25;h.to=at.clone().add(V(0,grip(d)+(h.low&&h.up==1?0:h.step?3:1.6),0));
-  if(h.low&&h.up==1&&d.pos.distanceTo(h.to)<.06&&Math.abs(Math.sin(d.g.rotation.y))<.05){if(h.step)done(h);else{h.step=1;h.low=false;h.to=d.pos.clone().add(V(0,2,0))}}}
- const g=part.tug;if(g){const j=g.haul,to=j?.to?.clone()||PARK.clone().add(V(0,flat2(g.pos,PARK)>.25?4:0,0)),v=glide(g,to,dt,38);turn(g,v.length()>.6&&!j?.low&&flat2(to,g.pos)>.3?Math.atan2(v.x,v.z):0,dt);g.g.position.copy(g.pos)}}
+  if(h.low&&h.up==1&&d.pos.distanceTo(h.to)<.06&&Math.abs(Math.sin(d.g.rotation.y))<.05&&upright(d)){if(h.step)done(h);else{h.step=1;h.low=false;h.to=d.pos.clone().add(V(0,2,0))}}}
+ const g=part.tug;if(g){const j=g.haul,to=j?.to?.clone()||PARK.clone().add(V(0,flat2(g.pos,PARK)>.25?4:0,0)),v=glide(g,to,dt,38);turn(g,v.length()>.6&&!j?.low&&flat2(to,g.pos)>.3?Math.atan2(v.x,v.z):0,dt);g.g.position.copy(g.pos);sail(g,dt,g.t=(g.t||0)+dt)}}
 /* after the drones have moved, so a crate never trails behind the one that holds it */
-function carry(){for(const h of hauls)if(h.step&&h.g){h.g.position.copy(h.d.g.position).add(V(0,-grip(h.d),0));h.g.rotation.y=h.d.g.rotation.y}}
-function glide(d,to,dt,max){const v=to.sub(d.pos),l=v.length(),far=Math.hypot(v.x,v.z)>9;if(l>.03){d.pos.addScaledVector(v.clone().normalize(),Math.min(l,dt*Math.min(max,1+l*1.4)));if(far&&d.pos.y<13)d.pos.y+=dt*(d.haul?16:8)}return v}
-function turn(d,r,dt){let e=r-d.g.rotation.y;e=Math.atan2(Math.sin(e),Math.cos(e));d.g.rotation.y+=e*Math.min(1,dt*4)}
+function carry(){for(const h of hauls)if(h.step&&h.g){h.g.position.copy(h.d.g.position).add(V(0,-grip(h.d),0).applyQuaternion(h.d.g.quaternion));h.g.quaternion.copy(h.d.g.quaternion)}}
+/* ships have weight: they pick up speed, carry it through a turn and ease in. A ship with engines at the back turns to face its way before it pushes; the rotor drone goes any way */
+function glide(d,to,dt,max){const v=to.sub(d.pos),l=v.length(),flat=Math.hypot(v.x,v.z),s=d.vel||(d.vel=V(0,0,0)),was=s.clone(),want=l>.03?v.clone().multiplyScalar(Math.min(max,1+l*1.4)/l):V(0,0,0);
+ if(d.jet&&!d.jet.down&&flat>1.5)want.multiplyScalar(.2+.8*Math.max(0,Math.cos(Math.atan2(v.x,v.z)-d.g.rotation.y)));if(flat>9&&d.pos.y<13)want.y+=d.haul?16:8;
+ s.lerp(want,1-Math.exp(-dt*(2+10.6/(1+l))));d.acc=s.clone().sub(was).divideScalar(Math.max(dt,1e-3));
+ if(l<=.03||l<.5&&s.length()*dt>=l){if(l>.03)d.pos.add(v);s.set(0,0,0);d.acc.set(0,0,0)}else d.pos.addScaledVector(s,dt);return v}
+function turn(d,r,dt){let e=r-d.g.rotation.y;e=Math.atan2(Math.sin(e),Math.cos(e));e*=Math.min(1,dt*4);d.g.rotation.y+=e;d.spin=e/Math.max(dt,1e-3)}
+/* it leans with what it is doing, and its flames show the push: winged ships bank into a turn and point up a climb, the rotor drone tips the way it speeds up.
+   Level again before it sets anything down or plugs in */
+function sail(d,dt,t,idle){const g=d.g,s=d.vel,a=d.acc,sp=s.length(),h=g.rotation.y,sx=Math.sin(h),cz=Math.cos(h),still=calm||d.haul?.low||sp<.3;let px=0,pz=0,u;
+ if(d.jet.down){const af=a.x*sx+a.z*cz,as=a.x*cz-a.z*sx;if(!still){px=clip(af*.025,.3);pz=clip(-as*.025,.3)}u=a.length()/45+sp/50}
+ else{if(!still){pz=clip(-d.spin*.4*Math.min(1,sp/8),.5);px=clip(-s.y/Math.max(sp,3)*.5,.25)}u=Math.max(0,a.x*sx+a.z*cz)/26+sp/45}
+ g.rotation.x+=(px-g.rotation.x)*Math.min(1,dt*5);g.rotation.z+=(pz-g.rotation.z)*Math.min(1,dt*5);d.thr=(d.thr||0)+(Math.min(1,Math.max(u,idle?.12:0))-(d.thr||0))*Math.min(1,dt*8);throttle(d.jet,d.thr,t,d.seed)}
+const clip=(x,m)=>Math.max(-m,Math.min(m,x)),upright=d=>Math.abs(d.g.rotation.x)+Math.abs(d.g.rotation.z)<.03;
 function done(h){if(h.g)wipe(h.g);if(h.d?.haul==h)h.d.haul=null;hauls.splice(hauls.indexOf(h),1);const n=(pend.get(h.key)||1)-1;n>0?pend.set(h.key,n):pend.delete(h.key);refresh()}
 const same=(a,b)=>a&&b&&a.kind==b.kind&&a.id==b.id,RAY={read:fire('#58c8ff',.34),write:fire('#ff8a3c',.75),run:fire('#dfe8ff',.4)};
 /* stay long enough to be seen: agents often move on within a second */
@@ -267,8 +287,8 @@ function work(d,v,t){const on=v&&d.there;if(!on){if(d.ray)d.ray.visible=d.tip.vi
  if(!d.ray){d.ray=new T.Mesh(new T.CylinderGeometry(.5,.5,1,10,1,true),RAY.read);d.tip=new T.Mesh(new T.SphereGeometry(1,12,8),RAY.write);world.add(d.ray,d.tip)}
  const h=d.at.how,k=calm?0:t+d.seed,e=v.p.clone().add(h=='read'?V(Math.sin(k*1.7)*1.1,0,Math.cos(k*1.3)*1.1):h=='write'?V(Math.sin(k*9)*.5,0,Math.cos(k*7)*.5):V(0,0,0)),a=d.g.position,l=a.distanceTo(e),r=h=='read'?.55:h=='write'?.2+(calm?0:R()*.14):.1;
  d.ray.visible=true;d.ray.material=RAY[h];d.ray.position.copy(a).lerp(e,.5);d.ray.quaternion.setFromUnitVectors(V(0,1,0),e.sub(a).normalize());d.ray.scale.set(r,l,r);d.tip.visible=h=='write';if(h=='write'){d.tip.position.copy(v.p).add(V(Math.sin(k*9)*.5,0,Math.cos(k*7)*.5));d.tip.scale.setScalar(.45+(calm?0:R()*.35))}}
-function flyDrones(dt,t){for(const d of drones.values()){const job=d.haul,vis=visit(d,t),to=job?.to?job.to.clone():vis?vis.to:spot(d);if(vis&&!job&&!d.there&&d.pos.distanceTo(to)<1)d.there=t;if(d.snap){d.pos.copy(to);d.snap=false}const v=glide(d,to,dt,job?38:vis?34:16),l=v.length();
- d.g.position.copy(d.pos);if(!calm&&d.busy&&!job)d.g.position.y+=Math.sin(t*1.8+d.seed)*.12;work(d,job?null:vis,t);const r=job?.low?0:l>.6&&Math.hypot(v.x,v.z)>.2?Math.atan2(v.x,v.z):vis?Math.atan2(vis.p.x-d.pos.x,vis.p.z-d.pos.z):d.key=='write'?Math.PI:d.busy?Math.sin(t*.6+d.seed)*.6:0;turn(d,r,dt)}}
+function flyDrones(dt,t){for(const d of drones.values()){const job=d.haul,vis=visit(d,t),to=job?.to?job.to.clone():vis?vis.to:spot(d);if(vis&&!job&&!d.there&&d.pos.distanceTo(to)<1)d.there=t;if(d.snap){d.pos.copy(to);d.snap=false;d.vel?.set(0,0,0)}const v=glide(d,to,dt,job?38:vis?34:16),l=v.length();
+ d.g.position.copy(d.pos);if(!calm&&d.busy&&!job)d.g.position.y+=Math.sin(t*1.8+d.seed)*.12;work(d,job?null:vis,t);const r=job?.low?0:l>.6&&Math.hypot(v.x,v.z)>.2?Math.atan2(v.x,v.z):vis?Math.atan2(vis.p.x-d.pos.x,vis.p.z-d.pos.z):d.key=='write'?Math.PI:d.busy?Math.sin(t*.6+d.seed)*.6:0;turn(d,r,dt);sail(d,dt,t,d.busy&&d.key!='done')}}
 
 /* ---------- the dock crew: machines, not agents, and the one thing here that stands for nothing. When a closed worktree leaves a gap in the hangar they come out of
    their shed after a while and move ships up to fill it. Two lifters clamp on and carry the ship, grabbers bring its loose crates, the painter does the berth outline.
@@ -343,7 +363,7 @@ function deorbit(d){const i=hits.findIndex(h=>h.userData.drone==d);if(i>=0)hits.
  /* it lands where the pulled-back camera will see open planet, below the station */
  const v=wideView(),c=new T.PerspectiveCamera(cam.fov,cam.aspect,1,9000),k=Math.cos(v.pit)*v.d;c.position.set(v.x+Math.sin(v.yaw)*k,v.y+Math.sin(v.pit)*v.d,v.z+Math.cos(v.yaw)*k);c.lookAt(v.x,v.y,v.z);c.updateMatrixWorld();
  const side=d.pos.x<8?-1:1,r=new T.Raycaster;r.setFromCamera(new T.Vector2(!wide()?R()*.6-.3:side<0?-.7+R()*.08:.72+R()*.06,wide()?-.36-R()*.16:-.6),c);const far=r.intersectObject(planet)[0]?.distance||900,to=r.ray.at(Math.min(620,far*.94),V(0,0,0)),a=d.pos.clone();
- d.beam.visible=false;const head=new T.Mesh(new T.SphereGeometry(1,16,12),fire('#ffb066',0)),trail=new T.Mesh(new T.ConeGeometry(1,1,14,1,true).translate(0,.5,0),fire('#ff6a1e',0));world.add(head,trail);
+ d.beam.visible=d.jet.visible=false;const head=new T.Mesh(new T.SphereGeometry(1,16,12),fire('#ffb066',0)),trail=new T.Mesh(new T.ConeGeometry(1,1,14,1,true).translate(0,.5,0),fire('#ff6a1e',0));world.add(head,trail);
  dying.push({d,t:0,a,b:a.clone().add(V(side*26,14,30)),to,head,trail,was:a.clone()})}
 function burn(dt){for(const x of[...dying]){x.t+=dt;const g=x.d.g,u=Math.min(1,Math.max(0,(x.t-.6)/4.3)),e=u*u*(1.6-.6*u),q=1-e,p=V(0,0,0).addScaledVector(x.a,q*q).addScaledVector(x.b,2*q*e).addScaledVector(x.to,e*e);
   p.y+=Math.min(x.t,.6)*2.4*(1-e);const v=p.clone().sub(x.was);x.was.copy(p);g.position.copy(p);g.rotation.x+=dt*(.25+u*5);g.rotation.z+=dt*(.15+u*3);

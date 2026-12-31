@@ -112,6 +112,14 @@ is painted orange if work exists only on this Mac, the station's colour if it is
   `trees.pulse` finds commits from the size of each worktree's `logs/HEAD`, one stat each per poll. `made_by` names the agent; with no
   match after six seconds the tug parked at the workshop carries it. The slow scan (disk size, what uses a folder) still runs at most every ten minutes.
 
+## Flight
+
+- Ships have weight (`glide` in `live.js`): they pick up speed, carry it through a turn and ease in. A ship with engines at the back turns
+  to face its way before it pushes. The rotor drone goes any way and tips the way it speeds up; winged ships bank into a turn (`sail`).
+- Each engine has a thin blue-white flame as long as the thrust at that moment (`jets`, `throttle`): none when parked, a short one while
+  working. The rotor drone's four fans blow down. One mesh per ship, so a new hull needs its nozzles in `NOZ`, all at the same depth.
+- A ship is level again before it plugs in or sets a crate down (`upright`). The system's reduced motion setting keeps ships level.
+
 ## Dock crew
 
 The one thing on screen that stands for nothing, at the user's request. A closed worktree leaves its berth empty, and the user likes that: ships
