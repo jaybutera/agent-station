@@ -856,15 +856,17 @@ def talk(d):
 
 
 # ---------- the watcher: follows your day, and sends a client when you drift from your goals ----------
-LOOK_EVERY, VISIT_GAP = 15 * 60, 3 * 3600
+LOOK_EVERY, VISIT_GAP = 15 * 60, 3 * 3600      # VISIT_GAP is for each open contract again: three hours with none, six with one, nine with two
 watch = {'busy': False, 'at': time.time() - LOOK_EVERY + 300, 'last': None}      # the first look comes five minutes after the server starts
 
 
 def may_look(now, d, at, busy, reading):
     """The cheap rules that come before any model: the watcher is on, you have goals, it has not looked for 15 minutes, no client came in the last
-    three hours, and none is docked with offers or on its way. An interruption costs you something, so most of the time nothing is even asked."""
+    three hours, and none is docked with offers or on its way. Each open contract adds three hours to that wait: someone with work in hand needs fewer offers.
+    An interruption costs you something, so most of the time nothing is even asked."""
+    gap = VISIT_GAP * (1 + sum(c['state'] == 'open' for c in d['list']))
     return bool(d['watch'] and d['goals'].strip() and not busy and not reading and now - at >= LOOK_EVERY
-                and now - max((v['at'] for v in d['visits'].values()), default=0) >= VISIT_GAP and not any(c['state'] == 'offered' for c in d['list']))
+                and now - max((v['at'] for v in d['visits'].values()), default=0) >= gap and not any(c['state'] == 'offered' for c in d['list']))
 
 
 def typed(agents, now, span=6 * 3600):

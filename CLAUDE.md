@@ -58,7 +58,8 @@ the work decks with offers. An accepted offer is a contract with a deadline. The
 
 - A client comes when the user calls one, or when the watcher sends it. `watcher` in `server.py` has Haiku look at the last six hours (what the user typed to
   agents, activity by hour, stopped agents, open contracts) and decide whether the user is drifting from the goals. `may_look` are the cheap rules in front of it:
-  at most every 15 minutes, only while a page is open, never within three hours of the last visit or while offers wait. It can be switched off in the panel.
+  at most every 15 minutes, only while a page is open, never within three hours of the last visit, plus three hours for each open contract, or while offers wait. It can be switched off in the panel.
+- The page never names the watcher or a model, and never says how often anything looks: it is a game. There a client came by on its own, with its reason.
 - `ask_client` makes one Fable call with no tools. Contracts are outcomes the user steers over days, not chores: anything one agent could be handed in a
   single message is too small. The user found the first offers too small and specific.
 - An offer stands for 30 minutes (`OFFER`), and for 10 minutes after the client last answered a message about it. Then it is withdrawn, and a client with
@@ -71,7 +72,7 @@ the work decks with offers. An accepted offer is a contract with a deadline. The
 - What a contract cost is the active minutes of the agents started from its brief (`spent_on`). The plan's usage cannot be split by contract, so it is not used.
 - The ship flies in when offers arrive, stays while an offer is out or a contract is open, and flies off with its crates after that. Its 24 cradles are the
   contracts accepted on this visit: a lamp is an open one (station colour, orange in its last day, red when missed), a crate is a paid one, carried over from
-  the hatch like a commit when it is paid while you watch. A client the watcher sent is announced once at the top of the page.
+  the hatch like a commit when it is paid while you watch. A client the watcher sent is announced once at the top of the page, as a client that arrived.
 - New rules in `contracts.py` need a case in `test_contracts.py`. Test client, talk and watcher calls on a copy with its own `contracts.json`, not on the user's.
 
 ## On the phone

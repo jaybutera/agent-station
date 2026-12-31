@@ -140,4 +140,8 @@ assert server.may_look(now, d, now - 16 * 60, False, False)
 for no in ((now, {**d, 'watch': False}, 0, False, False), (now, {**d, 'goals': ' '}, 0, False, False), (now, d, now - 14 * 60, False, False), (now, d, 0, True, False), (now, d, 0, False, True),
            (now, {**d, 'visits': {'A': {'at': now - 2 * 3600}}}, 0, False, False), (now, {**d, 'list': [{'state': 'offered'}]}, 0, False, False)):
     assert not server.may_look(*no), no
+# each open contract makes clients wait three hours longer: four hours since the last visit is not enough with one open, seven is, and with two it takes nine
+one, two = {**d, 'list': [{'state': 'open'}, {'state': 'paid'}]}, {**d, 'list': [{'state': 'open'}, {'state': 'open'}]}
+assert not server.may_look(now, one, 0, False, False) and server.may_look(now, {**one, 'visits': {'A': {'at': now - 7 * 3600}}}, 0, False, False)
+assert not server.may_look(now, {**two, 'visits': {'A': {'at': now - 7 * 3600}}}, 0, False, False) and server.may_look(now, {**two, 'visits': {'A': {'at': now - 10 * 3600}}}, 0, False, False)
 print('all passed')
