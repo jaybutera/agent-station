@@ -72,6 +72,13 @@ is painted orange if work exists only on this Mac, the station's colour if it is
   `trees.pulse` finds commits from the size of each worktree's `logs/HEAD`, one stat each per poll. `made_by` names the agent; with no
   match after six seconds the tug parked at the workshop carries it. The slow scan (disk size, what uses a folder) still runs at most every ten minutes.
 
+## Dock crew
+
+The one thing on screen that stands for nothing, at the user's request. A closed worktree leaves its berth empty, and the user likes that: ships
+must never snap into order by themselves. After a while the crew comes out of the shed and moves ships up from the far end into the gaps, unsafe work
+first. They are rust-coloured with a blinking amber lamp and no label or status plate, so nobody takes them for agents. They leave alone any
+ship whose panel is open, that an agent is working on, or that is waiting for a crate. Berths are kept in the browser, so gaps survive a reload.
+
 ## Visits
 
 A working drone flies to the object its latest tool call names (`aim_at` in `server.py`, `place` and `visit` in `live.js`):

@@ -58,6 +58,15 @@ with sync_playwright() as p:
         got = g.evaluate('seen')
         assert not g.evaluate('hauls.length') and got[-1][3] == 1 and got[-1][4] < .1, ('the crate reaches its place', got[-1:])
         assert all(e[:3] == [1, 1, 1] for e in got), 'and never changes size'
+    # the dock crew, run fast and in this page only: gaps are filled, ships are carried level, everyone goes home, and a worktree closed in mid-air does no harm
+    if g.evaluate('!!part.crew&&sig.list.length>5'):
+        got = g.evaluate('''()=>{const c=part.crew,run=(until,s)=>{for(let i=0;i<s*30&&!until();i++){runCrew(1/30);const j=c.job;if(j&&!j.dead&&(j.g.rotation.y||j.g.scale.x!=1))odd.push(j.path);
+            for(const a of c.all)for(const b of c.all)if(a!=b&&!a.home&&!b.home&&a.pos.distanceTo(b.pos)<.5)near.add(a.type+' '+b.type)}return until()},odd=[],near=new Set,b=sig.berths;
+          const gap=n=>{const top=Math.max(...b.values());sig.list.filter(t=>b.get(t.path)<n).forEach((t,i)=>b.set(t.path,top+1+i));sig.trees='';refresh();c.rest=0},packed=()=>[...b.values()].sort((x,y)=>x-y).every((v,i)=>v==i),home=()=>c.all.every(x=>x.home)&&!c.open;
+          const r={};gap(2);c.boss=foreman(c);c.boss.next();r.out=run(()=>!!c.job,60);r.home=run(()=>home()&&packed(),500);r.placed=sig.list.every(t=>treePos(t.path).distanceTo(berth(b.get(t.path),sig.cap))<.001);r.saved=mem('berths-'+here).at.length==sig.list.length;
+          gap(1);c.boss=foreman(c);c.boss.next();run(()=>c.job?.up,90);const all=st.facts.trees,gone=c.job.path;st.facts.trees=all.filter(t=>t.path!=gone);refresh();r.closed=run(()=>home()&&!c.job,500);st.facts.trees=all;refresh();return{...r,odd,near:[...near]}}''')
+        assert all(got[k] for k in ('out', 'home', 'placed', 'saved', 'closed')) and not got['odd'] and not got['near'], got
+        wait(300)
     n = g.evaluate("[...drones.values()].filter(d=>d.key=='done'&&!d.at&&!d.haul).length")
     for _ in range(20):
         if g.evaluate("sig.volt.split(':')[1].split(',').filter(Boolean).length") == n:

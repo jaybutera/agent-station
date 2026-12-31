@@ -64,9 +64,10 @@ const M={hull:plated('#7f8486',.5,.35,11),mid:plated('#575c60',.58,.32,11),dark:
 /* painted decks, one tone for each part of the station, and flat worn paint for lines on them */
 const decks0={},floor=c=>decks0[c]||(decks0[c]=plated(c,.62,.25,15)),lines={},stripe=c=>lines[c]||(lines[c]=(()=>{const m=std(c,.75,.05);m.color.multiplyScalar(.6);return m})());
 /* the same metals with smaller panels, for craft */
-const fine=(c,r,m)=>{const x=plated(c,r,m);x.tile=4.5;x.bumpScale=.03;return x},F={hull:fine('#8f9496',.48,.38),mid:fine('#565b5f',.56,.34),dark:fine('#2f3337',.6,.3),pale:fine('#dad6ca',.5,.15),grey:fine('#6b7074',.55,.3)};
+const fine=(c,r,m)=>{const x=plated(c,r,m);x.tile=4.5;x.bumpScale=.03;return x},F={hull:fine('#8f9496',.48,.38),mid:fine('#565b5f',.56,.34),dark:fine('#2f3337',.6,.3),pale:fine('#dad6ca',.5,.15),grey:fine('#6b7074',.55,.3),rust:fine('#94592a',.6,.2)};
 /* size the plating to the shape: one repeat for every `tile` units */
-const fitUV=(g,s,sizes)=>{const u=g.attributes.uv,o=[R(),R()];for(let i=0;i<u.count;i++){const[a,b]=sizes(i);u.setXY(i,o[0]+u.getX(i)*a/s,o[1]+u.getY(i)*b/s)}return g};
+let dice=R;const seeded=s=>{let h=7;for(const c of s)h=h*31+c.charCodeAt(0)|0;return()=>(h=Math.imul(h^h>>>15,h|1)+0x6d2b79f5|0,(h>>>0)/4294967296)};
+const fitUV=(g,s,sizes)=>{const u=g.attributes.uv,o=[dice(),dice()];for(let i=0;i<u.count;i++){const[a,b]=sizes(i);u.setXY(i,o[0]+u.getX(i)*a/s,o[1]+u.getY(i)*b/s)}return g};
 
 /* Kit: collect many small shapes, merge them per material */
 class Kit{constructor(){this.m=new Map}
