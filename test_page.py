@@ -115,7 +115,12 @@ with sync_playwright() as p:
     g.keyboard.press('Escape')
     wait(2500)
     assert dist() == far and not g.is_visible('#ship'), 'closing it zooms back out'
-    g.click('#bd')                                               # the defences: what stands here, what can be bought, what is broken
+    def turret():                                                # the gun on the tower is the way in: there is no button for it at the top
+        at = g.evaluate('''(()=>{cam.updateMatrixWorld();const q=nestAt().project(cam);return[(q.x+1)/2*innerWidth,(1-q.y)/2*innerHeight]})()''')
+        g.mouse.click(*at)
+        wait(400)
+    assert not g.is_visible('#bd') and g.locator('#bf').count() == 0, 'no buttons at the top for defences and ship'
+    turret()                                                     # the defences: what stands here, what can be bought, what is broken
     wait(400)
     assert g.is_visible('#gl') and g.locator('[data-def=lure]').count() == 1 and 'Wallet' in g.inner_text('#vs'), 'the defence panel'
     shot('defences')
@@ -123,7 +128,7 @@ with sync_playwright() as p:
     wait(2500)
     assert dist() == far, 'closing it zooms back out'
     # an empty platform shows only while something is being placed. A made-up wallet, and the order is caught before it is sent
-    g.click('#bd')
+    turret()
     got = g.evaluate('''async()=>{while(busyPoll)await new Promise(r=>setTimeout(r,30));busyPoll=true;const was=st.defense,shown=()=>part.spots.filter(s=>s.g.visible).length,rest=()=>new Promise(r=>setTimeout(r,2500));
       const at=i=>{cam.updateMatrixWorld();const q=V(MOUNT[i][0],1,MOUNT[i][1]).project(cam);return{clientX:(q.x+1)/2*innerWidth,clientY:(1-q.y)/2*innerHeight}},over=i=>aim(at(i)).some(u=>u.guns===i),out={};
       st.defense={...was,raid:null,wallet:999,items:{[here]:[{id:'t',kind:'rapid',mount:0}]}};first=true;defend();first=false;await rest();out.before=[shown(),over(0),over(3)];
@@ -147,7 +152,8 @@ with sync_playwright() as p:
     assert got['many']['killed'] == 2 and not got['many']['stolen'] and got['me']['killed'] >= 1 and not got['tags'], got
     # your ship: its panel, and raids flown by a simple pilot, run fast and in this page only. First the hunt: it finds the convoy among the signals and comes up unseen.
     # Left alone a ship is shot at, one that shoots gets crates loose, and one without shield and hull is lost
-    g.click('#bf')
+    turret()
+    g.click('[data-craft="1"]')                               # your ship shares the panel with the defences
     wait(1500)
     assert g.is_visible('#cl2') and g.locator('#cl2 .kc').count() >= 3, 'the ship panel lists the convoys'
     shot('ship')
