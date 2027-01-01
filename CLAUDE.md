@@ -17,6 +17,7 @@ agents, and everything on screen is read from this Mac. It can also start, messa
     python3 -B test_phone.py        # only the owner's own phone gets in over Tailscale
     python3 -B test_contracts.py    # a contract pays on proof, misses its deadline, or is signed off by hand; when the watcher may look
     python3 -B test_defense.py      # credits buy defences, raids come and end, and a page's report is checked
+    python3 -B test_convoy.py       # your ship is bought, mended and paid for what it brings home, within what a convoy had
     python3 -B test_trust.py        # Claude's question whether to trust a folder is answered with Yes
     sh phone.sh                     # opens it to the phone and prints the address; `sh phone.sh off` stops that
     uv run --no-project --with playwright python test_page.py [screenshot folder]   # needs the server running
@@ -32,6 +33,7 @@ Run all tests before committing. When a change is visual, take screenshots and l
 - `trees.py`: the worktree scan, what depends on each one, and closing. Also a command: `python3 -B trees.py close <folder>`.
 - `contracts.py`: the contract store, the checks on what the client writes, and the proofs (`merged`, `ran`).
 - `defense.py`: what was bought for each station, when raiders come, the damage, and every credit spent. `defense.js`: guns, raiders, damage and your own gun.
+- `convoy.py`: your ship, which convoys are in reach, what a raid brought. Kept in `defense.json` with the other money. `convoy.js`: the ship, the freighters and the raid itself.
 - `engine.js`: planet, materials, block shapes, camera, sound. `live.js`: stations, drones, panels, warp. `live.html`: markup and styles.
 - `projects.json`: stations and the rules that sort agents into them. An agent no rule knows joins the station of an agent in
   the same herdr workspace (`join` in `server.py`), so a branched session always gets a ship.
@@ -82,7 +84,7 @@ the work decks with offers. An accepted offer is a contract with a deadline. The
 Raiders attack now and then, as in Factorio, and look like EVE's pirates. The user asked for a few items to start with, and more later: a new one needs
 a price in `ITEMS` (`defense.py`), an entry in `GUN` and a shape in `gunGeo` (`defense.js`).
 
-- Money comes only from contracts. Shooting raiders down pays nothing. The wallet is what contracts ever paid minus `spent` in `defense.json`; `contracts.json` is not touched.
+- Money comes from contracts and from your own raids. Shooting raiders down pays nothing. The wallet (`purse`) is what contracts ever paid, plus `won`, minus `spent` in `defense.json`; `contracts.json` is not touched.
 - The server decides when a raid comes (two to six hours apart, only while a page is open, at the station on screen, never within five minutes of coming back)
   and how strong it is (`size`: at the user's request it follows how large the station is, counted in `parts`, not the defences, the credits or the number of raids. Buildings
   that can be added later must be counted there. A raid that went badly eases the next ones, and the first ones are eased (`ease`)). There is a minute of warning. The panel can lure one at once.
@@ -97,6 +99,20 @@ a price in `ITEMS` (`defense.py`), an entry in `GUN` and a shape in `gunGeo` (`d
   paid until one is chosen. The shuttle brings the platform with the gun, and takes both away. The user asked for this.
 - Damage shows at fixed places on each part (`HURT`). A new building needs an entry there and its name in `PARTS`. The shield is seen only where it stops a shot, never as a dome.
 - Test raids on a copy with its own `defense.json` and `contracts.json`. `test_page.py` flies its raids in the page only and reports nothing.
+
+## Your ship and the convoys it raids
+
+The user asked for this as a minigame and a second way to earn: buy a ship, raid cargo ships, fight their turrets and escorts, steal loot.
+
+- One ship for the whole game (`PRICE`). It stands on its own slip at the station where it was bought. The slip is there only once it is bought, is flown in, and counts as a building in `parts`, so raiders hit it too.
+- Three kinds of convoy (`CONVOYS` in `convoy.py`: crates, pay, guns, hours until the next). Those hours keep contracts the main income and raids from taking over the day. A new kind also needs an entry in `FR` in `convoy.js`.
+- Crates count only when they are aboard at the jump home. Shot down means no loot and a hull at 0. The hull is mended with credits, or by `MEND` with every commit, so nobody is stuck without money. Under `FIT` it cannot fly.
+- A raid that was not ended comes home empty and damaged: at once if the page is loaded again, otherwise after `LIMIT`. While the ship is out no raiders come, and it cannot leave while they are on their way.
+- The raid is flown around the freighter, which stands at the origin with the station hidden; the planet runs past instead. `raidStep` needs no screen. How hard it is stands in `RULE`: a pilot that shoots badly should
+  still get a crate or two off the lone hauler, a decent one should empty it, and the armed convoy should shoot down a decent pilot now and then. Check that by flying raids fast, as `test_page.py` does.
+- At most `hunters` escorts attack at once. Turrets cannot aim below their own deck, so every freighter has sides that are safer. Shots aimed close to a target are corrected onto it.
+- On the phone a finger steers and the guns fire by themselves. Your ship shares the Defences tab there. With reduced motion raids cannot be flown.
+- All scripts share one global scope, and a second function of the same name silently replaces the first: check new names against the other files.
 
 ## On the phone
 

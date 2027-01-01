@@ -14,7 +14,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-import contracts, defense, trees
+import contracts, convoy, defense, trees
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.expanduser('~/.claude/projects')
@@ -765,7 +765,8 @@ def earned(s=None):
 def guard(station, s):
     """The defences and the raid for the page. `station` is the one it shows: that is where raiders come."""
     p, now, got = next((p for p in s['projects'] if p['name'] == station), None), time.time(), earned(s)
-    return defense.view(defense.tick(now, p and station, p and p['kind'], got), now, got)
+    convoy.tick(now)
+    return {'defense': defense.view(defense.tick(now, p and station, p and p['kind'], got), now, got), 'convoy': convoy.view(now)}
 
 
 def station_facts(station, now):
@@ -1191,6 +1192,7 @@ def state():
         for m in made:
             if 'seen' not in m:
                 m['seen'], hold[0], slow[0] = now, 0, 0
+                convoy.mend()
                 for p in c['projects']:              # work repairs the station it was done for
                     if m['repo'] in [os.path.basename(x.rstrip('/')) for x in p.get('repos', [])]:
                         defense.patch(p['name'])
@@ -1248,7 +1250,7 @@ def refusal(host, via):
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8'}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
        "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-FILES = {'/': 'live.html', '/live.js': 'live.js', '/engine.js': 'engine.js', '/defense.js': 'defense.js'}
+FILES = {'/': 'live.html', '/live.js': 'live.js', '/engine.js': 'engine.js', '/defense.js': 'defense.js', '/convoy.js': 'convoy.js'}
 
 
 class H(BaseHTTPRequestHandler):
@@ -1284,7 +1286,7 @@ class H(BaseHTTPRequestHandler):
                 return self.reply(200, open(f, 'rb').read(), TYPES[os.path.splitext(f)[1]])
             if u.path == '/state':
                 s = state()
-                return self.reply(200, {**s, 'defense': guard(q.get('at'), s)} if 'contracts' in s else s)
+                return self.reply(200, {**s, **guard(q.get('at'), s)} if 'contracts' in s else s)
             if u.path == '/trees':
                 trees.refresh(older=0 if q.get('now') else 60)
                 return self.reply(200, {**trees.found, 'trees': [{**t, 'title': title_of(t)} for t in trees.found['trees']], 'kept': trees.kept()})
@@ -1338,6 +1340,10 @@ class H(BaseHTTPRequestHandler):
             if self.path == '/defense':
                 p = next((p for p in conf()['projects'] if p['name'] == d.get('station')), None)
                 err = defense.act(d, p['name'], p['kind'], time.time(), earned()) if p else 'No such station'
+                return self.reply(409 if err else 200, {'error': err} if err else {'ok': True})
+            if self.path == '/convoy':
+                p = next((p for p in conf()['projects'] if p['name'] == d.get('station')), None)
+                err = convoy.act(d, p['name'], time.time(), earned()) if p else 'No such station'
                 return self.reply(409 if err else 200, {'error': err} if err else {'ok': True})
             if self.path == '/raid':
                 err = defense.fight(d, time.time())

@@ -78,7 +78,8 @@ with sync_playwright() as p:
         assert got['beam'] and got['ship'] > .3 and got['ray'] > .2 and got['tip'] > 1 and got['far'] < 1.2 and got['jump'] < .1 and got['docked'], got
     # the dock crew, run fast and in this page only: gaps are filled, ships are carried level, everyone goes home, and a worktree closed in mid-air does no harm
     if g.evaluate('!!part.crew&&sig.list.length>5'):
-        got = g.evaluate('''()=>{const c=part.crew,run=(until,s)=>{for(let i=0;i<s*30&&!until();i++){runCrew(1/30);const j=c.job;if(j&&!j.dead&&(j.g.rotation.y||j.g.scale.x!=1))odd.push(j.path);
+        got = g.evaluate('''()=>{for(const d of drones.values())for(const k of['at','want'])if(d[k]?.kind=='tree')d[k]=null;/* a ship an agent is at stays where it is, which leaves a gap */
+          const c=part.crew,run=(until,s)=>{for(let i=0;i<s*30&&!until();i++){runCrew(1/30);const j=c.job;if(j&&!j.dead&&(j.g.rotation.y||j.g.scale.x!=1))odd.push(j.path);
             for(const a of c.all)for(const b of c.all)if(a!=b&&!a.home&&!b.home&&a.pos.distanceTo(b.pos)<.5)near.add(a.type+' '+b.type)}return until()},odd=[],near=new Set,b=sig.berths;
           const gap=n=>{const top=Math.max(...b.values());sig.list.filter(t=>b.get(t.path)<n).forEach((t,i)=>b.set(t.path,top+1+i));sig.trees='';refresh();c.rest=0},packed=()=>[...b.values()].sort((x,y)=>x-y).every((v,i)=>v==i),home=()=>c.all.every(x=>x.home)&&!c.open;
           const r={};gap(2);c.boss=foreman(c);c.boss.next();r.out=run(()=>!!c.job,60);r.home=run(()=>home()&&packed(),500);r.placed=sig.list.every(t=>treePos(t.path).distanceTo(berth(b.get(t.path),sig.cap))<.001);r.saved=mem('berths-'+here).at.length==sig.list.length;
@@ -144,6 +145,19 @@ with sync_playwright() as p:
       out.none=raid([]);out.many=raid(['rail','rail','rapid','rapid','rail']);out.me=raid([],true);st.defense=was.d;report=was.r;first=true;for(const o of part.guns.values())wipe(o.g);part.guns.clear();refresh();first=false;out.tags=document.querySelectorAll('.foe').length;busyPoll=false;return out}''')
     assert got['none']['left'] == 0 and got['none']['killed'] == 0 and got['none']['stolen'] and got['none']['hurt'] == got['none']['scars'], got
     assert got['many']['killed'] == 2 and not got['many']['stolen'] and got['me']['killed'] >= 1 and not got['tags'], got
+    # your ship: its panel, and raids flown by a simple pilot, run fast and in this page only. Left alone a ship is shot at, one that shoots gets crates loose, and both come back
+    g.click('#bf')
+    wait(1500)
+    assert g.is_visible('#cl2') and g.locator('#cl2 .kc').count() >= 3, 'the ship panel lists the convoys'
+    shot('ship')
+    g.keyboard.press('Escape')
+    wait(2500)
+    got = g.evaluate('''async()=>{while(busyPoll)await new Promise(r=>setTimeout(r,30));busyPoll=true;const was={r:reportRaid,u:rushTo,c:st.convoy},out={};let said=null;reportRaid=async x=>{said=x};rushTo=()=>{};st.convoy={...was.c,ship:{station:'',hull:100}};
+      const fly=(kind,pilot)=>{said=null;startRaid({id:'t'+kind,kind,page:PAGE});const f=fl;for(let i=0;i<30*240&&f.phase!='home';i++){pilot(f);raidStep(1/30)}clearRaid();return said};
+      out.hit=fly('armed',f=>{f.aimY=Math.atan2(-f.pos.x,-f.pos.z)+(f.pos.length()<70?1.6:0);f.aimP=-f.pos.y/200});
+      out.loot=fly('light',f=>{f.hull=100;const near=l=>l.slice().sort((a,b)=>a.pos.distanceTo(f.pos)-b.pos.distanceTo(f.pos))[0],l=near(f.loose),t=l||near(f.held);if(!t)return flyHome();keys.clear();if(!l&&f.pos.distanceTo(t.pos)<40)keys.add('s');const q=t.pos.clone().sub(l?f.pos:eyeAt(aimOf({yaw:f.aimY,pit:f.aimP})));f.aimY=Math.atan2(q.x,q.z);f.aimP=Math.asin(q.y/q.length());f.fire=!l});
+      reportRaid=was.r;rushTo=was.u;st.convoy=was.c;out.clean=!fl&&world.visible&&!document.body.classList.contains('fly');busyPoll=false;return out}''')
+    assert got['hit']['hull'] < 100 and got['loot']['crates'] >= 3 and not got['loot']['lost'] and got['clean'], got
     g.evaluate('man(true)')
     wait(1500)
     shot('gun')

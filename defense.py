@@ -25,7 +25,8 @@ def load():
             d = json.load(f)
     except (OSError, ValueError):
         d = {}
-    return {'items': {}, 'damage': {}, 'spent': 0, 'raid': None, 'next': 0, 'seen': 0, 'ease': 3, 'log': [], **d}
+    return {'items': {}, 'damage': {}, 'spent': 0, 'raid': None, 'next': 0, 'seen': 0, 'ease': 3, 'log': [],
+            'won': 0, 'ship': None, 'run': None, 'passing': {}, 'runs': [], **d}     # the second line belongs to convoy.py
 
 
 def save(d):
@@ -34,24 +35,35 @@ def save(d):
     os.replace(FILE + '.tmp', FILE)
 
 
-def parts(kind):
-    return PARTS[''] + PARTS.get(kind, ())
+def purse(d, earned):
+    """The wallet: what contracts ever paid and what your ship brought home, without what was spent."""
+    return max(0, earned + d['won'] - d['spent'])
 
 
-def size(kind, ease=0):
+def slip(d, station):
+    return bool(d['ship']) and d['ship']['station'] == station
+
+
+def parts(kind, slip=False):
+    """The buildings of a station. `slip` is the one your own ship stands on, where it has one."""
+    return PARTS[''] + PARTS.get(kind, ()) + (('slip',) if slip else ())
+
+
+def size(kind, ease=0, slip=False):
     """How many small and heavy raiders come: they follow how large the station is, one for every two buildings, and a heavy one counts for three.
     Anything that can be added to a station later belongs in `parts`, and counts here by itself.
     `ease` goes up after a raid that went badly and down after one that went well. It starts
     at its highest, so the first raids are small."""
-    threat = max(2, len(parts(kind)) // 2 - ease)
+    threat = max(2, len(parts(kind, slip)) // 2 - ease)
     heavy = threat // 6
     return threat - 3 * heavy, heavy
 
 
 def raid_on(d, station, kind, now, earned):
-    small, heavy = size(kind, d['ease'])
-    wallet = max(0, earned - d['spent'])
-    d['raid'] = {'id': uuid.uuid4().hex[:12], 'station': station, 'kind': kind, 'at': now + WARN, 'small': small, 'heavy': heavy, 'page': None,
+    own = slip(d, station)
+    small, heavy = size(kind, d['ease'], own)
+    wallet = purse(d, earned)
+    d['raid'] = {'id': uuid.uuid4().hex[:12], 'station': station, 'kind': kind, 'slip': own, 'at': now + WARN, 'small': small, 'heavy': heavy, 'page': None,
                  'loot': int(min(200, wallet * .2) // 10 * 10)}
 
 
@@ -60,7 +72,7 @@ def finish(d, now, damage, guns, stolen, killed):
     r = d['raid']
     here, items = d['damage'].setdefault(r['station'], {}), d['items'].get(r['station'], [])
     hurt = 0
-    for p in parts(r['kind']):
+    for p in parts(r['kind'], r.get('slip')):
         n = damage.get(p, 0)
         n = max(0, min(WORST - here.get(p, 0), n)) if type(n) is int else 0
         if n:
@@ -84,7 +96,7 @@ def settle(d, now):
     stopped = min(threat, 2 * kinds.count('rapid') + 3 * kinds.count('rail'))
     left, damage = threat - stopped, {}
     for _ in range(max(0, min(12, 2 * left) - 3 * kinds.count('shield'))):
-        p = dice.choice(parts(r['kind']))
+        p = dice.choice(parts(r['kind'], r.get('slip')))
         damage[p] = damage.get(p, 0) + 1
     finish(d, now, damage, [], left > 0, int((r['small'] + r['heavy']) * stopped / threat))
 
@@ -104,7 +116,7 @@ def tick(now, station, kind, earned):
         if d['raid']:
             if now > d['raid']['at'] + FIGHT:
                 settle(d, now)
-        elif now >= d['next'] and station:
+        elif now >= d['next'] and station and not d['run']:      # never while you are out on a raid of your own
             raid_on(d, station, kind, now, earned)
         if json.dumps(d) != was:
             save(d)
@@ -113,7 +125,7 @@ def tick(now, station, kind, earned):
 
 def view(d, now, earned):
     r = d['raid']
-    return {'items': d['items'], 'damage': d['damage'], 'log': d['log'], 'prices': ITEMS, 'fix': FIX, 'mounts': MOUNTS, 'wallet': max(0, earned - d['spent']),
+    return {'items': d['items'], 'damage': d['damage'], 'log': d['log'], 'prices': ITEMS, 'fix': FIX, 'mounts': MOUNTS, 'wallet': purse(d, earned),
             'raid': r and {**{k: r[k] for k in ('id', 'station', 'small', 'heavy', 'loot', 'page')}, 'in': r['at'] - now}}
 
 
@@ -140,7 +152,7 @@ def act(x, station, kind, now, earned):
     """Buy, take down, repair, or lure raiders. Returns what went wrong, or None."""
     with lock:
         d = load()
-        do, items, wallet = x.get('do'), d['items'].setdefault(station, []), max(0, earned - d['spent'])
+        do, items, wallet = x.get('do'), d['items'].setdefault(station, []), purse(d, earned)
         if d['raid'] and d['raid']['station'] == station and do != 'buy':
             return 'Not while raiders are here.'
         if do == 'buy':
@@ -180,6 +192,8 @@ def act(x, station, kind, now, earned):
         elif do == 'lure':
             if d['raid']:
                 return 'Raiders are already on their way.'
+            if d['run']:
+                return 'Not while your ship is out.'
             raid_on(d, station, kind, now, earned)
         else:
             return 'Unknown action'
