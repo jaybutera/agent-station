@@ -157,12 +157,13 @@ with sync_playwright() as p:
       const point=(f,q)=>{f.aimY=Math.atan2(q.x,q.z);f.aimP=Math.asin(q.y/q.length())},near=(f,l)=>l.slice().sort((a,b)=>a.pos.distanceTo(f.pos)-b.pos.distanceTo(f.pos))[0];
       const fly=(kind,pilot,begin=startRaid)=>{said=null;leaving=false;begin({id:'t'+kind,kind,page:PAGE});const f=fl;for(let i=0;i<30*400&&f.phase!='home';i++){pilot(f);raidStep(1/30)}clearRaid();return said};
       fly('light',f=>{keys.clear();if(!f.search){out.found={awake:f.awake,far:clearance()};f.phase='home';return}const l=f.search.list,c=l.find(q=>q.what=='convoy'&&q.sig>=1),t=c||l.find(q=>q.sig<1)||l[0];if(t){point(f,t.pos);if(c&&aimOf(f).angleTo(t.pos)<.15)keys.add('w')}},startHunt);
+      fly('light',f=>{if(f.search){arrive();f.fire=true;out.top=0;return}f.fire=false;out.top=Math.max(out.top,f.vel.length());if(f.t>8)f.phase='home'},startHunt);      // a shot from far away wakes them, and nothing drags you there
       out.hit=fly('armed',f=>{point(f,f.pos.clone().multiplyScalar(-1));if(f.pos.length()<70)f.aimY+=.6});
       out.loot=fly('light',f=>{f.hull=100;keys.clear();if(f.charge!=null){point(f,f.pos.clone());keys.add('w');return}const l=near(f,f.loose),t=l||near(f,f.held);if(!t||f.crates>2)return flyHome();const d=f.pos.distanceTo(t.pos);
         if(!l&&d<45)f.out=f.t+4;if(!l&&f.t<f.out){point(f,f.pos.clone());return}if(l&&d<45)keys.add('s');point(f,t.pos.clone().sub(l?f.pos:eyeNow()));f.fire=!l&&f.target==t});
       out.dead=fly('light',f=>{if(f.phase=='fight'){f.shield=0;hurtMe(200)}});
       reportRaid=was.r;rushTo=was.u;tellHull=was.t;st.convoy=was.c;out.clean=!fl&&world.visible&&!document.body.classList.contains('fly');busyPoll=false;return out}''')
-    assert not got['found']['awake'] and got['found']['far'] > 430, got
+    assert not got['found']['awake'] and got['found']['far'] > 430 and got['top'] < 40, got
     assert got['hit']['hull'] < 100 and got['loot']['crates'] >= 2 and not got['loot']['lost'] and got['dead']['lost'] and got['clean'], got
     g.evaluate('man(true)')
     wait(1500)
