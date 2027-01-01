@@ -26,7 +26,7 @@ def load():
     except (OSError, ValueError):
         d = {}
     return {'items': {}, 'damage': {}, 'spent': 0, 'raid': None, 'next': 0, 'seen': 0, 'ease': 3, 'log': [],
-            'won': 0, 'ship': None, 'run': None, 'passing': {}, 'runs': [], **d}     # the second line belongs to convoy.py
+            'won': 0, 'ship': None, 'slip': None, 'run': None, 'passing': {}, 'runs': [], **d}     # the second line belongs to convoy.py
 
 
 def save(d):
@@ -41,7 +41,7 @@ def purse(d, earned):
 
 
 def slip(d, station):
-    return bool(d['ship']) and d['ship']['station'] == station
+    return bool(station) and station == (d['slip'] or (d['ship'] or {}).get('station'))
 
 
 def parts(kind, slip=False):

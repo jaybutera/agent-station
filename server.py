@@ -1250,7 +1250,7 @@ def refusal(host, via):
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8'}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
        "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-FILES = {'/': 'live.html', '/live.js': 'live.js', '/engine.js': 'engine.js', '/defense.js': 'defense.js', '/convoy.js': 'convoy.js'}
+FILES = {'/': 'live.html', '/live.js': 'live.js', '/engine.js': 'engine.js', '/defense.js': 'defense.js', '/convoy.js': 'convoy.js', '/fight.js': 'fight.js'}
 
 
 class H(BaseHTTPRequestHandler):

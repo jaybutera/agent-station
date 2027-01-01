@@ -183,6 +183,7 @@ function alarm(){if(fl||leaving){$('raid').hidden=true;return}const D=DEF(),r=D.
  else if(r&&!mineHere){h=`<b>Raiders ${left>0?'on their way to':'are at'} ${esc(r.station)}</b><span>${manyRaiders(r.small+r.heavy)}${left>0?', there in '+clock(left):''}</span>`;b=`<button class="go" data-warp="${esc(r.station)}">Go there</button>`}
  else if(r&&!war?.sent){h=`<b>${left>0?'Raiders on their way':'Raiders are here'}</b><span>${manyRaiders(r.small+r.heavy)}${r.heavy?`, ${r.heavy} of them heavy`:''}${left>0?', here in '+clock(left):r.page&&r.page!=PAGE?', fought on your other screen':''}.${r.loot?` They are after ${r.loot} cr.`:''}</span>`;b=(calm?'':aimBtn)+more}
  else if(e&&e.at>mem('raid-seen',0)){if(!told)told=now;if(now-told>60){keep('raid-seen',e.at);told=0}h=`<b>Raid on ${esc(e.station)} is over</b><span>${endedText(e)}</span>`;b=(gunner.on?aimBtn:e.station==here?more:'')+'<button data-raidok="1">Close</button>'}
+ else if(tip()){const k=tip();h=`<b>${FR[k].name} reported</b><span>Your contact says one is passing. It carries up to ${CV().convoys[k].crates*CV().convoys[k].each} cr.</span>`;b='<button class="go" data-craft="1">See the report</button><button data-tipok="1">Close</button>'}
  else if(gunner.on){h='<b>Your gun</b><span>Nothing to shoot at. '+(wide()?'The mouse aims, hold the button to fire.':'Drag to aim, it fires while you touch.')+'</span>';b=aimBtn}
  document.body.classList.toggle('raided',!!h);$('raid').hidden=!h;const x=`<div>${h}</div>${b}`;if(h&&raidHtml!=x)$('raid').innerHTML=raidHtml=x}
 

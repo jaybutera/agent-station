@@ -33,7 +33,7 @@ Run all tests before committing. When a change is visual, take screenshots and l
 - `trees.py`: the worktree scan, what depends on each one, and closing. Also a command: `python3 -B trees.py close <folder>`.
 - `contracts.py`: the contract store, the checks on what the client writes, and the proofs (`merged`, `ran`).
 - `defense.py`: what was bought for each station, when raiders come, the damage, and every credit spent. `defense.js`: guns, raiders, damage and your own gun.
-- `convoy.py`: your ship, which convoys are in reach, what a raid brought. Kept in `defense.json` with the other money. `convoy.js`: the ship, the freighters and the raid itself.
+- `convoy.py`: your ship, which convoys are in reach, what a raid brought. Kept in `defense.json` with the other money. `convoy.js`: the ship, its slip, the jump and its panel. `fight.js`: the freighters, the hunt and the fight.
 - `engine.js`: planet, materials, block shapes, camera, sound. `live.js`: stations, drones, panels, warp. `live.html`: markup and styles.
 - `projects.json`: stations and the rules that sort agents into them. An agent no rule knows joins the station of an agent in
   the same herdr workspace (`join` in `server.py`), so a branched session always gets a ship.
@@ -102,16 +102,22 @@ a price in `ITEMS` (`defense.py`), an entry in `GUN` and a shape in `gunGeo` (`d
 
 ## Your ship and the convoys it raids
 
-The user asked for this as a minigame and a second way to earn: buy a ship, raid cargo ships, fight their turrets and escorts, steal loot.
+The user asked for this as a minigame and a second way to earn: buy a ship, raid cargo ships, fight their turrets and escorts, steal loot. They found the first
+version gimmicky, too fast and too easy: a ship shot down is now lost, ships have weight, and the convoy has to be found first.
 
 - One ship for the whole game (`PRICE`). It stands on its own slip at the station where it was bought. The slip is there only once it is bought, is flown in, and counts as a building in `parts`, so raiders hit it too.
-- Three kinds of convoy (`CONVOYS` in `convoy.py`: crates, pay, guns, hours until the next). Those hours keep contracts the main income and raids from taking over the day. A new kind also needs an entry in `FR` in `convoy.js`.
-- Crates count only when they are aboard at the jump home. Shot down means no loot and a hull at 0. The hull is mended with credits, or by `MEND` with every commit, so nobody is stuck without money. Under `FIT` it cannot fly.
-- A raid that was not ended comes home empty and damaged: at once if the page is loaded again, otherwise after `LIMIT`. While the ship is out no raiders come, and it cannot leave while they are on their way.
-- The raid is flown around the freighter, which stands at the origin with the station hidden; the planet runs past instead. `raidStep` needs no screen. How hard it is stands in `RULE`: a pilot that shoots badly should
-  still get a crate or two off the lone hauler, a decent one should empty it, and the armed convoy should shoot down a decent pilot now and then. Check that by flying raids fast, as `test_page.py` does.
-- At most `hunters` escorts attack at once. Turrets cannot aim below their own deck, so every freighter has sides that are safer. Shots aimed close to a target are corrected onto it.
-- On the phone a finger steers and the guns fire by themselves. Your ship shares the Defences tab there. With reduced motion raids cannot be flown.
+- Shot down means the ship and its loot are gone. The slip stays (`slip` in `defense.json`) and the next ship goes there. The page reports the hull during the raid (`hull`) and it only goes down, so
+  reloading or quitting saves nothing: the ship comes home with 30 less than it last had, or is lost if that leaves nothing. A raid no page ended is settled the same way after `LIMIT`.
+- Three kinds of convoy (`CONVOYS` in `convoy.py`: crates, pay, guns, patrol, hours until the next). Those hours keep contracts the main income and raids from taking over the day. A new kind also needs an entry in `FR` in `fight.js`.
+- Crates count only when they are aboard at the jump home. The hull is mended with credits, or by `MEND` with every commit. Under `FIT` it cannot fly. While the ship is out no raiders come, and it cannot leave while they are on their way.
+- A convoy is reported once at the top of the page (`tip`). Launching does not lead to the fight: `startHunt` drops you among a few signals, of which one is the convoy. Turning the nose to one reads it, the drive takes you there, and a
+  wreck gives flares, an empty hauler nothing, a patrol trouble. Then you come up unseen (`creep`): speed and the drive give you away, and behind their engines you are hard to see. `startRaid` skips all that, for tests.
+- The fight is flown around the freighter, which stands at the origin with the station hidden; the planet runs past instead. `raidStep` needs no screen. The nose turns towards where you aim with a limited, built-up
+  turn, thrust changes the flight slowly, and guns reach only `cone` from the nose. Keep it heavy: the user found fast moves unreal. Hull hits can break engine, guns or thrusters. The jump home does not work within `CLEAR` of the freighter.
+- How hard it is stands in `RULE`: a pilot of middling skill should bring home several crates from the lone hauler and seldom lose the ship, and one that stays too long at the larger two should come home badly damaged or not at all. Check that by flying
+  raids fast, as `test_page.py` does. At most `hunters` escorts attack at once. Turrets cannot aim below their own deck, so every freighter has sides that are safer.
+- Sound is made in the page (`snd`) and plays only in raids. M mutes it, and that is remembered.
+- On the phone a finger steers, the guns fire by themselves, and Boost is also the drive. Your ship shares the Defences tab there. With reduced motion raids cannot be flown.
 - All scripts share one global scope, and a second function of the same name silently replaces the first: check new names against the other files.
 
 ## On the phone

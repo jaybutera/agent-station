@@ -145,19 +145,25 @@ with sync_playwright() as p:
       out.none=raid([]);out.many=raid(['rail','rail','rapid','rapid','rail']);out.me=raid([],true);st.defense=was.d;report=was.r;first=true;for(const o of part.guns.values())wipe(o.g);part.guns.clear();refresh();first=false;out.tags=document.querySelectorAll('.foe').length;busyPoll=false;return out}''')
     assert got['none']['left'] == 0 and got['none']['killed'] == 0 and got['none']['stolen'] and got['none']['hurt'] == got['none']['scars'], got
     assert got['many']['killed'] == 2 and not got['many']['stolen'] and got['me']['killed'] >= 1 and not got['tags'], got
-    # your ship: its panel, and raids flown by a simple pilot, run fast and in this page only. Left alone a ship is shot at, one that shoots gets crates loose, and both come back
+    # your ship: its panel, and raids flown by a simple pilot, run fast and in this page only. First the hunt: it finds the convoy among the signals and comes up unseen.
+    # Left alone a ship is shot at, one that shoots gets crates loose, and one without shield and hull is lost
     g.click('#bf')
     wait(1500)
     assert g.is_visible('#cl2') and g.locator('#cl2 .kc').count() >= 3, 'the ship panel lists the convoys'
     shot('ship')
     g.keyboard.press('Escape')
     wait(2500)
-    got = g.evaluate('''async()=>{while(busyPoll)await new Promise(r=>setTimeout(r,30));busyPoll=true;const was={r:reportRaid,u:rushTo,c:st.convoy},out={};let said=null;reportRaid=async x=>{said=x};rushTo=()=>{};st.convoy={...was.c,ship:{station:'',hull:100}};
-      const fly=(kind,pilot)=>{said=null;startRaid({id:'t'+kind,kind,page:PAGE});const f=fl;for(let i=0;i<30*240&&f.phase!='home';i++){pilot(f);raidStep(1/30)}clearRaid();return said};
-      out.hit=fly('armed',f=>{f.aimY=Math.atan2(-f.pos.x,-f.pos.z)+(f.pos.length()<70?1.6:0);f.aimP=-f.pos.y/200});
-      out.loot=fly('light',f=>{f.hull=100;const near=l=>l.slice().sort((a,b)=>a.pos.distanceTo(f.pos)-b.pos.distanceTo(f.pos))[0],l=near(f.loose),t=l||near(f.held);if(!t)return flyHome();keys.clear();if(!l&&f.pos.distanceTo(t.pos)<40)keys.add('s');const q=t.pos.clone().sub(l?f.pos:eyeAt(aimOf({yaw:f.aimY,pit:f.aimP})));f.aimY=Math.atan2(q.x,q.z);f.aimP=Math.asin(q.y/q.length());f.fire=!l});
-      reportRaid=was.r;rushTo=was.u;st.convoy=was.c;out.clean=!fl&&world.visible&&!document.body.classList.contains('fly');busyPoll=false;return out}''')
-    assert got['hit']['hull'] < 100 and got['loot']['crates'] >= 3 and not got['loot']['lost'] and got['clean'], got
+    got = g.evaluate('''async()=>{while(busyPoll)await new Promise(r=>setTimeout(r,30));busyPoll=true;const was={r:reportRaid,u:rushTo,c:st.convoy,t:tellHull},out={};let said=null;reportRaid=async x=>{said=x};tellHull=()=>{};rushTo=()=>{};st.convoy={...was.c,ship:{station:'',hull:100}};
+      const point=(f,q)=>{f.aimY=Math.atan2(q.x,q.z);f.aimP=Math.asin(q.y/q.length())},near=(f,l)=>l.slice().sort((a,b)=>a.pos.distanceTo(f.pos)-b.pos.distanceTo(f.pos))[0];
+      const fly=(kind,pilot,begin=startRaid)=>{said=null;leaving=false;begin({id:'t'+kind,kind,page:PAGE});const f=fl;for(let i=0;i<30*400&&f.phase!='home';i++){pilot(f);raidStep(1/30)}clearRaid();return said};
+      fly('light',f=>{keys.clear();if(!f.search){out.found={awake:f.awake,far:clearance()};f.phase='home';return}const l=f.search.list,c=l.find(q=>q.what=='convoy'&&q.sig>=1),t=c||l.find(q=>q.sig<1)||l[0];if(t){point(f,t.pos);if(c&&aimOf(f).angleTo(t.pos)<.15)keys.add('w')}},startHunt);
+      out.hit=fly('armed',f=>{point(f,f.pos.clone().multiplyScalar(-1));if(f.pos.length()<70)f.aimY+=.6});
+      out.loot=fly('light',f=>{f.hull=100;keys.clear();if(f.charge!=null){point(f,f.pos.clone());keys.add('w');return}const l=near(f,f.loose),t=l||near(f,f.held);if(!t||f.crates>2)return flyHome();const d=f.pos.distanceTo(t.pos);
+        if(!l&&d<45)f.out=f.t+4;if(!l&&f.t<f.out){point(f,f.pos.clone());return}if(l&&d<45)keys.add('s');point(f,t.pos.clone().sub(l?f.pos:eyeNow()));f.fire=!l&&f.target==t});
+      out.dead=fly('light',f=>{if(f.phase=='fight'){f.shield=0;hurtMe(200)}});
+      reportRaid=was.r;rushTo=was.u;tellHull=was.t;st.convoy=was.c;out.clean=!fl&&world.visible&&!document.body.classList.contains('fly');busyPoll=false;return out}''')
+    assert not got['found']['awake'] and got['found']['far'] > 430, got
+    assert got['hit']['hull'] < 100 and got['loot']['crates'] >= 2 and not got['loot']['lost'] and got['dead']['lost'] and got['clean'], got
     g.evaluate('man(true)')
     wait(1500)
     shot('gun')

@@ -70,8 +70,8 @@ with sync_playwright() as p:
         g.evaluate("async()=>{while(busyPoll)await new Promise(r=>setTimeout(r,30));busyPoll=true;window.was=st.convoy;st.convoy={...was,ship:{station:'',hull:100}};shutShip();startRaid({id:'t',kind:'light',page:PAGE})}")   # in this page only
         g.wait_for_timeout(1200)
         snap('raid')
-        assert g.is_visible('#hz') and all(g.locator(s).bounding_box()['height'] >= 44 for s in ('#hz', '[data-fly=home]')) and not g.is_visible('#top'), 'a raid can be flown by touch'
-        assert g.evaluate("[...document.querySelectorAll('#hud .ht,#hud .hs')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})"), 'and its text fits'
+        assert g.is_visible('#hz') and all(g.locator(s).bounding_box()['height'] >= 44 for s in ('#hz', '#hf', '[data-fly=home]')) and not g.is_visible('#top'), 'a raid can be flown by touch'
+        assert g.evaluate("[...document.querySelectorAll('#hud .ht,#hud .hs,#hud .hr,#hg2,#hf,#hz')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})"), 'and its text fits'
         g.evaluate("()=>{clearRaid();st.convoy=was;overview();busyPoll=false}")
         g.tap('#bd')
         g.wait_for_timeout(600)
