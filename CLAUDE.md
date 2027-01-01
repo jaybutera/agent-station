@@ -116,6 +116,7 @@ version gimmicky, too fast and too easy: a ship shot down is now lost, ships hav
   turn, thrust changes the flight slowly, and guns reach only `cone` from the nose. Keep it heavy: the user found fast moves unreal. Hull hits can break engine, guns or thrusters. The jump home does not work within `CLEAR` of the freighter.
 - How hard it is stands in `RULE`: a pilot of middling skill should bring home several crates from the lone hauler and seldom lose the ship, and one that stays too long at the larger two should come home badly damaged or not at all. Check that by flying
   raids fast, as `test_page.py` does. At most `hunters` escorts attack at once. Turrets cannot aim below their own deck, so every freighter has sides that are safer.
+- Keep explanations off the screen: the user does not want helper text there forever. How something works is said once (`teach`), and the controls show while paused.
 - Sound is made in the page (`snd`) and plays only in raids. M mutes it, and that is remembered.
 - On the phone a finger steers, the guns fire by themselves, and Boost is also the drive. Your ship shares the Defences tab there. With reduced motion raids cannot be flown.
 - All scripts share one global scope, and a second function of the same name silently replaces the first: check new names against the other files.
